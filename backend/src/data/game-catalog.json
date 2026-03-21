@@ -1,0 +1,52 @@
+{
+  "regions": [
+    {
+      "id": "cn",
+      "name": "中式经典",
+      "games": [
+        { "id": "landlord", "name": "斗地主", "type": "card", "phase": "P1", "complexity": "中", "modes": ["online", "ai", "local"] },
+        { "id": "run-fast", "name": "跑得快", "type": "card", "phase": "P1", "complexity": "低", "modes": ["online", "ai", "local"] },
+        { "id": "chinese-chess", "name": "中国象棋", "type": "board", "phase": "P1", "complexity": "中", "modes": ["ai", "local", "online"] },
+        { "id": "gomoku", "name": "五子棋", "type": "board", "phase": "P1", "complexity": "低", "modes": ["local", "ai", "online"] },
+        { "id": "big-two-cn", "name": "锄大地", "type": "card", "phase": "P2", "complexity": "中", "modes": ["online", "ai", "local"] },
+        { "id": "golden-flower", "name": "扎金花", "type": "card", "phase": "P2", "complexity": "低", "modes": ["online", "local", "ai"] },
+        { "id": "army-chess", "name": "军棋", "type": "board", "phase": "P2", "complexity": "高", "modes": ["online", "ai", "local"] },
+        { "id": "tractor", "name": "升级", "type": "card", "phase": "P3", "complexity": "高", "modes": ["online", "ai", "local"] },
+        { "id": "guandan", "name": "掼蛋", "type": "card", "phase": "P3", "complexity": "高", "modes": ["online", "ai", "local"] },
+        { "id": "weiqi-cn", "name": "围棋", "type": "board", "phase": "P3", "complexity": "高", "modes": ["ai", "online", "local"] }
+      ]
+    },
+    {
+      "id": "eu",
+      "name": "欧式经典",
+      "games": [
+        { "id": "draughts", "name": "西洋跳棋", "type": "board", "phase": "P1", "complexity": "低", "modes": ["ai", "local", "online"] },
+        { "id": "morris", "name": "九子棋", "type": "board", "phase": "P1", "complexity": "低", "modes": ["local", "ai", "online"] },
+        { "id": "hearts", "name": "红心大战", "type": "card", "phase": "P1", "complexity": "中", "modes": ["online", "ai", "local"] },
+        { "id": "gin-rummy", "name": "金拉米", "type": "card", "phase": "P1", "complexity": "中", "modes": ["ai", "online", "local"] },
+        { "id": "chess", "name": "国际象棋", "type": "board", "phase": "P2", "complexity": "高", "modes": ["ai", "online", "local"] },
+        { "id": "backgammon", "name": "双陆棋", "type": "board", "phase": "P2", "complexity": "中", "modes": ["local", "ai", "online"] },
+        { "id": "spades", "name": "黑桃", "type": "card", "phase": "P2", "complexity": "中", "modes": ["online", "ai", "local"] },
+        { "id": "holdem", "name": "德州扑克", "type": "card", "phase": "P2", "complexity": "高", "modes": ["online", "ai", "local"] },
+        { "id": "bridge", "name": "桥牌", "type": "card", "phase": "P3", "complexity": "高", "modes": ["online", "ai", "local"] },
+        { "id": "omaha", "name": "奥马哈扑克", "type": "card", "phase": "P3", "complexity": "高", "modes": ["online", "ai", "local"] }
+      ]
+    },
+    {
+      "id": "jp",
+      "name": "日式经典",
+      "games": [
+        { "id": "renju", "name": "连珠", "type": "board", "phase": "P1", "complexity": "中", "modes": ["local", "ai", "online"] },
+        { "id": "hasami-shogi", "name": "挟将棋", "type": "board", "phase": "P1", "complexity": "低", "modes": ["local", "ai", "online"] },
+        { "id": "shichi-narabe", "name": "七并べ", "type": "card", "phase": "P1", "complexity": "低", "modes": ["online", "local", "ai"] },
+        { "id": "bozu-mekuri", "name": "坊主めくり", "type": "card", "phase": "P1", "complexity": "低", "modes": ["local", "online", "ai"] },
+        { "id": "shogi", "name": "将棋", "type": "board", "phase": "P2", "complexity": "高", "modes": ["ai", "online", "local"] },
+        { "id": "koi-koi", "name": "花札（こいこい）", "type": "card", "phase": "P2", "complexity": "中", "modes": ["ai", "online", "local"] },
+        { "id": "daifugo", "name": "大富豪", "type": "card", "phase": "P2", "complexity": "中", "modes": ["online", "ai", "local"] },
+        { "id": "igo", "name": "围碁", "type": "board", "phase": "P3", "complexity": "高", "modes": ["ai", "online", "local"] },
+        { "id": "karuta", "name": "百人一首", "type": "card", "phase": "P3", "complexity": "高", "modes": ["ai", "online", "local"] },
+        { "id": "hana-awase", "name": "花合わせ", "type": "card", "phase": "P3", "complexity": "中", "modes": ["online", "ai", "local"] }
+      ]
+    }
+  ]
+}
