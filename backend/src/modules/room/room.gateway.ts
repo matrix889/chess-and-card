@@ -1,4 +1,6 @@
 import { Server } from "socket.io";
+import type { GameAction } from "../game-core/game-engine.interface.js";
+import type { MatchSession } from "../match/match.service.js";
 
 export interface RoomPlayer {
   userId: string;
@@ -22,14 +24,17 @@ export interface StartMatchResult {
 
 export class RoomGateway {
   private readonly rooms = new Map<string, RoomState>();
+  private readonly roomSessionMap = new Map<string, string>();
 
   constructor(
     private readonly io: Server,
-    private readonly startMatch: (room: RoomState) => StartMatchResult
+    private readonly startMatch: (room: RoomState) => StartMatchResult,
+    private readonly getMatchSession: (sessionId: string) => MatchSession | undefined,
+    private readonly applyMatchAction: (sessionId: string, action: GameAction) => MatchSession | undefined,
+    private readonly onMatchUpdated: (session: MatchSession) => void
   ) {
     this.bindEvents();
   }
-
 
   public listRooms(): RoomState[] {
     return [...this.rooms.values()];
@@ -106,6 +111,7 @@ export class RoomGateway {
           return;
         }
 
+        this.roomSessionMap.set(roomId, result.sessionId);
         room.status = "playing";
         this.io.to(roomId).emit("room:update", room);
         this.io.to(roomId).emit("match:start", {
@@ -118,6 +124,36 @@ export class RoomGateway {
         });
       });
 
+      socket.on("match:join", ({ roomId, sessionId }) => {
+        const expectedSessionId = this.roomSessionMap.get(roomId);
+        if (!expectedSessionId || expectedSessionId !== sessionId) {
+          socket.emit("room:error", { message: "对局不存在或已结束" });
+          return;
+        }
+
+        socket.join(roomId);
+        const session = this.getMatchSession(sessionId);
+        if (session) {
+          socket.emit("match:update", { roomId, session });
+        }
+      });
+
+      socket.on("match:action", ({ roomId, sessionId, action }) => {
+        const expectedSessionId = this.roomSessionMap.get(roomId);
+        if (!expectedSessionId || expectedSessionId !== sessionId) {
+          socket.emit("room:error", { message: "对局不存在或已结束" });
+          return;
+        }
+
+        const session = this.applyMatchAction(sessionId, action as GameAction);
+        if (!session) {
+          socket.emit("room:error", { message: "session not found" });
+          return;
+        }
+
+        this.onMatchUpdated(session);
+        this.io.to(roomId).emit("match:update", { roomId, session });
+      });
     });
   }
 }

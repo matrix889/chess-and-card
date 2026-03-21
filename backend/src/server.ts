@@ -42,15 +42,23 @@ const engineMap = new Map<string, GameEngine>([
 ]);
 
 const matchService = new MatchService(engineMap);
-const gateway = new RoomGateway(io, (room) => {
-  const session = matchService.createSession(
-    room.roomId,
-    room.gameId,
-    room.players.map((player) => player.userId)
-  );
-  return { sessionId: session.sessionId, players: session.players };
-});
 const statsService = new StatsService();
+
+const gateway = new RoomGateway(
+  io,
+  (room) => {
+    const session = matchService.createSession(
+      room.roomId,
+      room.gameId,
+      room.players.map((player) => player.userId)
+    );
+    return { sessionId: session.sessionId, players: session.players };
+  },
+  (sessionId) => matchService.getSession(sessionId),
+  (sessionId, action) => matchService.applyAction(sessionId, action),
+  (session) => recordSessionResult(session)
+);
+
 
 
 app.get("/api/catalog", (_req, res) => {
@@ -98,20 +106,28 @@ app.post("/api/matches/:id/actions", (req, res) => {
   }
 
 
-  if (session.state.winnerId && session.players.length >= 2) {
-    const loser = session.players.find((playerId) => playerId !== session.state.winnerId);
-    if (loser) {
-      statsService.recordResult(session.state.winnerId, loser);
-    }
-  }
+  recordSessionResult(session);
   res.json(session);
 });
+
 
 app.get("/api/leaderboard", (_req, res) => {
   res.json({ leaderboard: statsService.leaderboard() });
 });
 
+function recordSessionResult(session: { state: { winnerId?: string }; players: string[] }): void {
+  if (!session.state.winnerId || session.players.length < 2) {
+    return;
+  }
+
+  const loser = session.players.find((playerId) => playerId !== session.state.winnerId);
+  if (loser) {
+    statsService.recordResult(session.state.winnerId, loser);
+  }
+}
+
 const port = Number(process.env.PORT ?? 4000);
+
 server.listen(port, () => {
   console.log(`Backend running at http://localhost:${port}`);
 });

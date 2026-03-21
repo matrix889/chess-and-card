@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { applyMatchAction, createMatch, getMatch } from "@/api/game-api";
 
 import { getStoredSession } from "@/lib/session";
+import { getSocketClient } from "@/socket/client";
 import type { MatchSession } from "@/types/network";
+
 
 export function GameSessionPage(): React.JSX.Element {
   const [params] = useSearchParams();
@@ -49,8 +51,29 @@ export function GameSessionPage(): React.JSX.Element {
     void loadSessionOrCreate(`房间 ${roomId} 对局开始`);
   }, [gameId, roomId, sessionId, players]);
 
+  useEffect(() => {
+    if (!sessionId) {
+      return;
+    }
+
+    const socket = getSocketClient();
+    socket.emit("match:join", { roomId, sessionId });
+
+    socket.on("match:update", (payload: { roomId: string; session: MatchSession }) => {
+      if (payload.roomId !== roomId || payload.session.sessionId !== sessionId) {
+        return;
+      }
+      setSession(payload.session);
+      setFeed((prev) => [`已同步到第 ${payload.session.state.turn} 回合`, ...prev].slice(0, 20));
+    });
+
+    return () => {
+      socket.off("match:update");
+    };
+  }, [roomId, sessionId]);
 
   const winner = session?.state.winnerId;
+
   const turn = session?.state.turn ?? 0;
 
   const statusLabel = useMemo(() => {
@@ -118,6 +141,21 @@ export function GameSessionPage(): React.JSX.Element {
     }
 
     const actorId = session.state.currentPlayerId;
+
+    if (sessionId) {
+      const socket = getSocketClient();
+      socket.emit("match:action", {
+        roomId,
+        sessionId,
+        action: {
+          playerId: actorId,
+          type: actionType,
+          payload: { position }
+        }
+      });
+      return;
+    }
+
     const next = await applyMatchAction(session.sessionId, {
       playerId: actorId,
       type: actionType,
@@ -126,6 +164,7 @@ export function GameSessionPage(): React.JSX.Element {
     setSession(next);
     setFeed((prev) => [`第 ${next.state.turn} 回合：${actorId} 落子 ${position}`, ...prev].slice(0, 20));
   }
+
 
   async function resetDemoSession(): Promise<void> {
     await createNewSession(`房间 ${roomId} 重开对局`);
