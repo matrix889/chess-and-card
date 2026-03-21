@@ -57,8 +57,14 @@ export function GameSessionPage(): React.JSX.Element {
     }
 
     const socket = getSocketClient();
-    socket.emit("match:join", { roomId, sessionId });
 
+    const joinMatch = (): void => {
+      socket.emit("match:join", { roomId, sessionId });
+    };
+
+    joinMatch();
+
+    socket.on("connect", joinMatch);
     socket.on("match:update", (payload: { roomId: string; session: MatchSession }) => {
       if (payload.roomId !== roomId || payload.session.sessionId !== sessionId) {
         return;
@@ -66,11 +72,17 @@ export function GameSessionPage(): React.JSX.Element {
       setSession(payload.session);
       setFeed((prev) => [`已同步到第 ${payload.session.state.turn} 回合`, ...prev].slice(0, 20));
     });
+    socket.on("room:error", (payload: { message: string }) => {
+      setFeed((prev) => [`系统提示：${payload.message}`, ...prev].slice(0, 20));
+    });
 
     return () => {
+      socket.off("connect", joinMatch);
       socket.off("match:update");
+      socket.off("room:error");
     };
   }, [roomId, sessionId]);
+
 
   const winner = session?.state.winnerId;
 

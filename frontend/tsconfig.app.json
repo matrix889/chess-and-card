@@ -16,8 +16,8 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "verbatimModuleSyntax": false,
-    "baseUrl": ".",
     "paths": {
+
       "@/*": ["./src/*"]
     },
     "ignoreDeprecations": "5.0"

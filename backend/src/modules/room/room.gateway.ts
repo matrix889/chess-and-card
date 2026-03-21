@@ -145,15 +145,44 @@ export class RoomGateway {
           return;
         }
 
-        const session = this.applyMatchAction(sessionId, action as GameAction);
+        const currentSession = this.getMatchSession(sessionId);
+        if (!currentSession) {
+          socket.emit("room:error", { message: "session not found" });
+          return;
+        }
+
+        const gameAction = action as GameAction;
+        if (currentSession.state.winnerId) {
+          socket.emit("room:error", { message: "对局已结束" });
+          return;
+        }
+
+        if (!currentSession.players.includes(gameAction.playerId)) {
+          socket.emit("room:error", { message: "非法玩家操作" });
+          return;
+        }
+
+        if (currentSession.state.currentPlayerId !== gameAction.playerId) {
+          socket.emit("room:error", { message: "未轮到你落子" });
+          return;
+        }
+
+        const previousTurn = currentSession.state.turn;
+        const session = this.applyMatchAction(sessionId, gameAction);
         if (!session) {
           socket.emit("room:error", { message: "session not found" });
+          return;
+        }
+
+        if (session.state.turn === previousTurn) {
+          socket.emit("room:error", { message: "无效落子" });
           return;
         }
 
         this.onMatchUpdated(session);
         this.io.to(roomId).emit("match:update", { roomId, session });
       });
+
     });
   }
 }
