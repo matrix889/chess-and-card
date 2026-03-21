@@ -82,8 +82,10 @@ export class RoomGateway {
           roomId,
           gameId: room.gameId,
           mode: room.mode,
+          players: room.players.map((player) => player.userId),
           startedAt: Date.now()
         });
+
       });
     });
   }

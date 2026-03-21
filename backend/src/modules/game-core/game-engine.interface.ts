@@ -9,7 +9,9 @@ export interface GameState {
   currentPlayerId: string;
   winnerId?: string;
   board: Record<string, string>;
+  playerOrder?: string[];
 }
+
 
 export interface GameEngine {
   gameId: string;

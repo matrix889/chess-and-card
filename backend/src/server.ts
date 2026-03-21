@@ -6,8 +6,12 @@ import { authRouter } from "./modules/auth/auth.controller.js";
 import { friendRouter } from "./modules/social/friend.controller.js";
 import { RoomGateway } from "./modules/room/room.gateway.js";
 import { MatchService } from "./modules/match/match.service.js";
+import type { GameEngine } from "./modules/game-core/game-engine.interface.js";
 import { GomokuAdapter } from "./modules/game-core/adapters/gomoku.adapter.js";
+import { DraughtsAdapter } from "./modules/game-core/adapters/draughts.adapter.js";
 import { featureFlags } from "./config/feature-flags.js";
+
+
 import { StatsService } from "./modules/stats/stats.service.js";
 import gameCatalog from "./data/game-catalog.json" with { type: "json" };
 
@@ -32,7 +36,13 @@ app.use("/api/auth", authRouter);
 app.use("/api/friends", friendRouter);
 
 const gateway = new RoomGateway(io);
-const engineMap = new Map([["gomoku", new GomokuAdapter()]]);
+const engineMap = new Map<string, GameEngine>([
+
+  ["gomoku", new GomokuAdapter()],
+  ["renju", new GomokuAdapter()],
+  ["draughts", new DraughtsAdapter()]
+]);
+
 const matchService = new MatchService(engineMap);
 const statsService = new StatsService();
 

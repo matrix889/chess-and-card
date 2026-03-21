@@ -35,8 +35,10 @@ export interface MatchSession {
     currentPlayerId: string;
     winnerId?: string;
     board: Record<string, string>;
+    playerOrder?: string[];
   };
 }
+
 
 export interface LeaderboardItem {
   userId: string;

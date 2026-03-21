@@ -4,23 +4,47 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { applyMatchAction, createMatch } from "@/api/game-api";
+import { getStoredSession } from "@/lib/session";
 import type { MatchSession } from "@/types/network";
 
 export function GameSessionPage(): React.JSX.Element {
   const [params] = useSearchParams();
   const roomId = params.get("roomId") ?? "DEMO";
   const gameId = params.get("gameId") ?? "gomoku";
+  const playersParam = params.get("players");
 
   const [session, setSession] = useState<MatchSession | null>(null);
   const [feed, setFeed] = useState<string[]>([]);
 
+  const players = useMemo(() => {
+    const fromQuery = (playersParam ?? "")
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+
+    const uniquePlayers = [...new Set(fromQuery)];
+    if (uniquePlayers.length >= 2) {
+      return uniquePlayers.slice(0, 2);
+    }
+
+    const fallbackUserId = getStoredSession()?.userId ?? "p1";
+    if (uniquePlayers.length === 1 && uniquePlayers[0] !== fallbackUserId) {
+      return [uniquePlayers[0], fallbackUserId];
+    }
+
+    if (uniquePlayers.length === 1) {
+      return [uniquePlayers[0], "p2"];
+    }
+
+    return [fallbackUserId, "p2"];
+  }, [playersParam]);
+
+  const boardSize = gameId === "draughts" ? 8 : 15;
+  const actionType = gameId === "draughts" ? "place-piece" : "place-stone";
+
   useEffect(() => {
-    void (async () => {
-      const result = await createMatch({ roomId, gameId, players: ["p1", "p2"] });
-      setSession(result);
-      setFeed([`房间 ${roomId} 对局开始`]);
-    })();
-  }, [gameId, roomId]);
+    void startSession(`房间 ${roomId} 对局开始`);
+  }, [gameId, roomId, players]);
 
   const winner = session?.state.winnerId;
   const turn = session?.state.turn ?? 0;
@@ -35,6 +59,9 @@ export function GameSessionPage(): React.JSX.Element {
     return `当前回合 ${turn} · 行棋方 ${session.state.currentPlayerId}`;
   }, [session, turn, winner]);
 
+  const firstPlayer = session?.players[0];
+  const secondPlayer = session?.players[1];
+
   return (
     <section className="grid gap-4 lg:grid-cols-[2fr_1fr]">
       <Card className="flex flex-col gap-4">
@@ -44,9 +71,9 @@ export function GameSessionPage(): React.JSX.Element {
         </div>
         <div
           className="grid aspect-square max-w-3xl gap-1 rounded-2xl border border-white/20 bg-[#1b2a44]/70 p-4"
-          style={{ gridTemplateColumns: "repeat(15, minmax(0, 1fr))" }}
+          style={{ gridTemplateColumns: `repeat(${boardSize}, minmax(0, 1fr))` }}
         >
-          {Array.from({ length: 225 }, (_, index) => {
+          {Array.from({ length: boardSize * boardSize }, (_, index) => {
             const position = String(index);
             const piece = session?.state.board[position];
             return (
@@ -57,7 +84,7 @@ export function GameSessionPage(): React.JSX.Element {
                 onClick={() => void placeStone(position)}
                 disabled={!session || !!winner || !!piece}
               >
-                {piece === "p1" ? "●" : piece === "p2" ? "○" : ""}
+                {piece === firstPlayer ? "●" : piece === secondPlayer ? "○" : ""}
               </button>
             );
           })}
@@ -86,18 +113,24 @@ export function GameSessionPage(): React.JSX.Element {
       return;
     }
 
+    const actorId = session.state.currentPlayerId;
     const next = await applyMatchAction(session.sessionId, {
-      playerId: session.state.currentPlayerId,
-      type: "place-stone",
+      playerId: actorId,
+      type: actionType,
       payload: { position }
     });
     setSession(next);
-    setFeed((prev) => [`第 ${next.state.turn} 回合：${session.state.currentPlayerId} 落子 ${position}`, ...prev].slice(0, 20));
+    setFeed((prev) => [`第 ${next.state.turn} 回合：${actorId} 落子 ${position}`, ...prev].slice(0, 20));
   }
 
   async function resetDemoSession(): Promise<void> {
-    const result = await createMatch({ roomId, gameId, players: ["p1", "p2"] });
+    await startSession(`房间 ${roomId} 重开对局`);
+  }
+
+  async function startSession(message: string): Promise<void> {
+    const result = await createMatch({ roomId, gameId, players });
     setSession(result);
-    setFeed([`房间 ${roomId} 重开对局`]);
+    setFeed([message]);
   }
 }
+
