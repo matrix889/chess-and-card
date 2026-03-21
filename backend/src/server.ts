@@ -35,16 +35,23 @@ app.get("/health", (_req, res) => {
 app.use("/api/auth", authRouter);
 app.use("/api/friends", friendRouter);
 
-const gateway = new RoomGateway(io);
 const engineMap = new Map<string, GameEngine>([
-
   ["gomoku", new GomokuAdapter()],
   ["renju", new GomokuAdapter()],
   ["draughts", new DraughtsAdapter()]
 ]);
 
 const matchService = new MatchService(engineMap);
+const gateway = new RoomGateway(io, (room) => {
+  const session = matchService.createSession(
+    room.roomId,
+    room.gameId,
+    room.players.map((player) => player.userId)
+  );
+  return { sessionId: session.sessionId, players: session.players };
+});
 const statsService = new StatsService();
+
 
 app.get("/api/catalog", (_req, res) => {
   res.json(gameCatalog);
@@ -74,12 +81,22 @@ app.post("/api/matches", (req, res) => {
 });
 
 
+app.get("/api/matches/:id", (req, res) => {
+  const session = matchService.getSession(req.params.id);
+  if (!session) {
+    res.status(404).json({ message: "session not found" });
+    return;
+  }
+  res.json(session);
+});
+
 app.post("/api/matches/:id/actions", (req, res) => {
   const session = matchService.applyAction(req.params.id, req.body);
   if (!session) {
     res.status(404).json({ message: "session not found" });
     return;
   }
+
 
   if (session.state.winnerId && session.players.length >= 2) {
     const loser = session.players.find((playerId) => playerId !== session.state.winnerId);

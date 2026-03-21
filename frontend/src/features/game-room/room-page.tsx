@@ -35,11 +35,12 @@ export function RoomPage(): React.JSX.Element {
       void refreshRooms();
     });
     socket.on("room:error", (payload: { message: string }) => setNotice(payload.message));
-    socket.on("match:start", (payload: { roomId: string; gameId: string; players: string[] }) => {
+    socket.on("match:start", (payload: { roomId: string; sessionId: string; gameId: string; players: string[] }) => {
       navigate(
-        `/session?roomId=${encodeURIComponent(payload.roomId)}&gameId=${encodeURIComponent(payload.gameId)}&players=${encodeURIComponent(payload.players.join(","))}`
+        `/session?roomId=${encodeURIComponent(payload.roomId)}&sessionId=${encodeURIComponent(payload.sessionId)}&gameId=${encodeURIComponent(payload.gameId)}&players=${encodeURIComponent(payload.players.join(","))}`
       );
     });
+
 
 
     void refreshRooms();

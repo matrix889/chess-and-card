@@ -43,12 +43,17 @@ export function createMatch(payload: { roomId: string; gameId: string; players: 
   });
 }
 
+export function getMatch(sessionId: string): Promise<MatchSession> {
+  return httpRequest<MatchSession>(`/api/matches/${sessionId}`);
+}
+
 export function applyMatchAction(sessionId: string, action: { playerId: string; type: string; payload?: Record<string, unknown> }): Promise<MatchSession> {
   return httpRequest<MatchSession>(`/api/matches/${sessionId}/actions`, {
     method: "POST",
     body: action
   });
 }
+
 
 export function getLeaderboard(): Promise<{ leaderboard: LeaderboardItem[] }> {
   return httpRequest("/api/leaderboard");

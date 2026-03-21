@@ -3,7 +3,8 @@ import { useSearchParams } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { applyMatchAction, createMatch } from "@/api/game-api";
+import { applyMatchAction, createMatch, getMatch } from "@/api/game-api";
+
 import { getStoredSession } from "@/lib/session";
 import type { MatchSession } from "@/types/network";
 
@@ -11,7 +12,9 @@ export function GameSessionPage(): React.JSX.Element {
   const [params] = useSearchParams();
   const roomId = params.get("roomId") ?? "DEMO";
   const gameId = params.get("gameId") ?? "gomoku";
+  const sessionId = params.get("sessionId");
   const playersParam = params.get("players");
+
 
   const [session, setSession] = useState<MatchSession | null>(null);
   const [feed, setFeed] = useState<string[]>([]);
@@ -43,8 +46,9 @@ export function GameSessionPage(): React.JSX.Element {
   const actionType = gameId === "draughts" ? "place-piece" : "place-stone";
 
   useEffect(() => {
-    void startSession(`房间 ${roomId} 对局开始`);
-  }, [gameId, roomId, players]);
+    void loadSessionOrCreate(`房间 ${roomId} 对局开始`);
+  }, [gameId, roomId, sessionId, players]);
+
 
   const winner = session?.state.winnerId;
   const turn = session?.state.turn ?? 0;
@@ -124,13 +128,28 @@ export function GameSessionPage(): React.JSX.Element {
   }
 
   async function resetDemoSession(): Promise<void> {
-    await startSession(`房间 ${roomId} 重开对局`);
+    await createNewSession(`房间 ${roomId} 重开对局`);
   }
 
-  async function startSession(message: string): Promise<void> {
+  async function loadSessionOrCreate(message: string): Promise<void> {
+    if (sessionId) {
+      try {
+        const existing = await getMatch(sessionId);
+        setSession(existing);
+        setFeed([`${message}（已连接服务端会话）`]);
+        return;
+      } catch {
+      }
+    }
+
+    await createNewSession(message);
+  }
+
+  async function createNewSession(message: string): Promise<void> {
     const result = await createMatch({ roomId, gameId, players });
     setSession(result);
     setFeed([message]);
   }
 }
+
 
