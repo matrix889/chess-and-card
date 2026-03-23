@@ -20,6 +20,8 @@ export function GameSessionPage(): React.JSX.Element {
 
   const [session, setSession] = useState<MatchSession | null>(null);
   const [feed, setFeed] = useState<string[]>([]);
+  const currentUserId = getStoredSession()?.userId ?? null;
+
 
   const players = useMemo(() => {
     const fromQuery = (playersParam ?? "")
@@ -59,8 +61,9 @@ export function GameSessionPage(): React.JSX.Element {
     const socket = getSocketClient();
 
     const joinMatch = (): void => {
-      socket.emit("match:join", { roomId, sessionId });
+      socket.emit("match:join", { roomId, sessionId, userId: currentUserId });
     };
+
 
     joinMatch();
 
@@ -81,7 +84,8 @@ export function GameSessionPage(): React.JSX.Element {
       socket.off("match:update");
       socket.off("room:error");
     };
-  }, [roomId, sessionId]);
+  }, [currentUserId, roomId, sessionId]);
+
 
 
   const winner = session?.state.winnerId;
@@ -100,14 +104,23 @@ export function GameSessionPage(): React.JSX.Element {
 
   const firstPlayer = session?.players[0];
   const secondPlayer = session?.players[1];
+  const isParticipant = !!(currentUserId && session?.players.includes(currentUserId));
+  const canAct = !!session && !winner && isParticipant && session.state.currentPlayerId === currentUserId;
+  const roleLabel = isParticipant ? "参赛玩家" : "观战模式";
+
 
   return (
     <section className="grid gap-4 lg:grid-cols-[2fr_1fr]">
       <Card className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <h2 className="text-2xl font-bold text-white">对局中：{gameId}</h2>
-          <Badge>{statusLabel}</Badge>
+          <div className="flex items-center gap-2">
+            <Badge>{roleLabel}</Badge>
+
+            <Badge>{statusLabel}</Badge>
+          </div>
         </div>
+
         <div
           className="grid aspect-square max-w-3xl gap-1 rounded-2xl border border-white/20 bg-[#1b2a44]/70 p-4"
           style={{ gridTemplateColumns: `repeat(${boardSize}, minmax(0, 1fr))` }}
@@ -121,7 +134,8 @@ export function GameSessionPage(): React.JSX.Element {
                 className="h-5 w-5 cursor-pointer rounded-full border border-white/10 bg-white/5 transition hover:bg-cyan-400/35"
                 aria-label={`grid-${index}`}
                 onClick={() => void placeStone(position)}
-                disabled={!session || !!winner || !!piece}
+                disabled={!canAct || !!piece}
+
               >
                 {piece === firstPlayer ? "●" : piece === secondPlayer ? "○" : ""}
               </button>
@@ -133,6 +147,10 @@ export function GameSessionPage(): React.JSX.Element {
             新开一局
           </Button>
         </div>
+        <p className="text-xs text-slate-300">
+          {isParticipant ? (canAct ? "当前轮到你落子" : "等待对手回合") : "你当前为观战模式，仅可查看对局"}
+        </p>
+
       </Card>
       <Card className="flex flex-col gap-3">
         <h3 className="text-lg font-semibold text-white">实时事件</h3>
@@ -148,11 +166,15 @@ export function GameSessionPage(): React.JSX.Element {
   );
 
   async function placeStone(position: string): Promise<void> {
-    if (!session || session.state.winnerId) {
+    if (!session || session.state.winnerId || !currentUserId) {
       return;
     }
 
-    const actorId = session.state.currentPlayerId;
+    if (!isParticipant || session.state.currentPlayerId !== currentUserId) {
+      return;
+    }
+
+    const actorId = currentUserId;
 
     if (sessionId) {
       const socket = getSocketClient();
@@ -173,6 +195,7 @@ export function GameSessionPage(): React.JSX.Element {
       type: actionType,
       payload: { position }
     });
+
     setSession(next);
     setFeed((prev) => [`第 ${next.state.turn} 回合：${actorId} 落子 ${position}`, ...prev].slice(0, 20));
   }

@@ -25,6 +25,8 @@ export interface StartMatchResult {
 export class RoomGateway {
   private readonly rooms = new Map<string, RoomState>();
   private readonly roomSessionMap = new Map<string, string>();
+  private readonly socketUserMap = new Map<string, string>();
+
 
   constructor(
     private readonly io: Server,
@@ -43,6 +45,8 @@ export class RoomGateway {
   private bindEvents(): void {
     this.io.on("connection", (socket) => {
       socket.on("room:create", ({ roomId, hostId, nickname, gameId, mode }) => {
+        this.socketUserMap.set(socket.id, hostId);
+
         const room: RoomState = {
           roomId,
           hostId,
@@ -57,6 +61,8 @@ export class RoomGateway {
       });
 
       socket.on("room:join", ({ roomId, userId, nickname }) => {
+        this.socketUserMap.set(socket.id, userId);
+
         const room = this.rooms.get(roomId);
         if (!room) {
           socket.emit("room:error", { message: "room not found" });
@@ -124,8 +130,13 @@ export class RoomGateway {
         });
       });
 
-      socket.on("match:join", ({ roomId, sessionId }) => {
+      socket.on("match:join", ({ roomId, sessionId, userId }) => {
+        if (typeof userId === "string" && userId) {
+          this.socketUserMap.set(socket.id, userId);
+        }
+
         const expectedSessionId = this.roomSessionMap.get(roomId);
+
         if (!expectedSessionId || expectedSessionId !== sessionId) {
           socket.emit("room:error", { message: "对局不存在或已结束" });
           return;
@@ -183,6 +194,10 @@ export class RoomGateway {
         this.io.to(roomId).emit("match:update", { roomId, session });
       });
 
+      socket.on("disconnect", () => {
+        this.socketUserMap.delete(socket.id);
+      });
     });
   }
 }
+
