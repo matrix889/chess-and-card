@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,9 @@ import type { MatchSession } from "@/types/network";
 
 
 export function GameSessionPage(): React.JSX.Element {
+  const navigate = useNavigate();
   const [params] = useSearchParams();
+
   const roomId = params.get("roomId") ?? "DEMO";
   const gameId = params.get("gameId") ?? "gomoku";
   const sessionId = params.get("sessionId");
@@ -68,7 +71,16 @@ export function GameSessionPage(): React.JSX.Element {
     joinMatch();
 
     socket.on("connect", joinMatch);
+    socket.on("match:start", (payload: { roomId: string; sessionId: string; gameId: string; players: string[] }) => {
+      if (payload.roomId !== roomId) {
+        return;
+      }
+      navigate(
+        `/session?roomId=${encodeURIComponent(payload.roomId)}&sessionId=${encodeURIComponent(payload.sessionId)}&gameId=${encodeURIComponent(payload.gameId)}&players=${encodeURIComponent(payload.players.join(","))}`
+      );
+    });
     socket.on("match:update", (payload: { roomId: string; session: MatchSession }) => {
+
       if (payload.roomId !== roomId || payload.session.sessionId !== sessionId) {
         return;
       }
@@ -81,10 +93,13 @@ export function GameSessionPage(): React.JSX.Element {
 
     return () => {
       socket.off("connect", joinMatch);
+      socket.off("match:start");
       socket.off("match:update");
       socket.off("room:error");
+
     };
-  }, [currentUserId, roomId, sessionId]);
+  }, [currentUserId, navigate, roomId, sessionId]);
+
 
 
 
@@ -106,7 +121,9 @@ export function GameSessionPage(): React.JSX.Element {
   const secondPlayer = session?.players[1];
   const isParticipant = !!(currentUserId && session?.players.includes(currentUserId));
   const canAct = !!session && !winner && isParticipant && session.state.currentPlayerId === currentUserId;
+  const canRequestRematch = !!winner && isParticipant && !!sessionId;
   const roleLabel = isParticipant ? "参赛玩家" : "观战模式";
+
 
 
   return (
@@ -146,7 +163,11 @@ export function GameSessionPage(): React.JSX.Element {
           <Button variant="outline" onClick={resetDemoSession}>
             新开一局
           </Button>
+          <Button variant="ghost" onClick={requestRematch} disabled={!canRequestRematch}>
+            再来一局
+          </Button>
         </div>
+
         <p className="text-xs text-slate-300">
           {isParticipant ? (canAct ? "当前轮到你落子" : "等待对手回合") : "你当前为观战模式，仅可查看对局"}
         </p>
@@ -201,9 +222,20 @@ export function GameSessionPage(): React.JSX.Element {
   }
 
 
+  function requestRematch(): void {
+    if (!sessionId || !currentUserId || !winner) {
+      return;
+    }
+
+    const socket = getSocketClient();
+    socket.emit("room:rematch", { roomId, userId: currentUserId });
+    setFeed((prev) => ["已请求再来一局，等待房主发起", ...prev].slice(0, 20));
+  }
+
   async function resetDemoSession(): Promise<void> {
     await createNewSession(`房间 ${roomId} 重开对局`);
   }
+
 
   async function loadSessionOrCreate(message: string): Promise<void> {
     if (sessionId) {

@@ -91,44 +91,13 @@ export class RoomGateway {
       });
 
       socket.on("room:start", ({ roomId, userId }) => {
-        const room = this.rooms.get(roomId);
-        if (!room || room.hostId !== userId) {
-          return;
-        }
-
-        if (room.players.length < 2) {
-          socket.emit("room:error", { message: "至少需要 2 名玩家才能开局" });
-          return;
-        }
-
-        const allReady = room.players.every((player) => player.ready);
-        if (!allReady) {
-          socket.emit("room:error", { message: "请等待所有玩家准备后再开局" });
-          return;
-        }
-
-        let result: StartMatchResult;
-        try {
-          result = this.startMatch(room);
-        } catch (error) {
-          socket.emit("room:error", {
-            message: error instanceof Error ? error.message : "创建对局失败"
-          });
-          return;
-        }
-
-        this.roomSessionMap.set(roomId, result.sessionId);
-        room.status = "playing";
-        this.io.to(roomId).emit("room:update", room);
-        this.io.to(roomId).emit("match:start", {
-          roomId,
-          sessionId: result.sessionId,
-          gameId: room.gameId,
-          mode: room.mode,
-          players: result.players,
-          startedAt: Date.now()
-        });
+        this.startRoomMatch(socket.id, roomId, userId, true, false);
       });
+
+      socket.on("room:rematch", ({ roomId, userId }) => {
+        this.startRoomMatch(socket.id, roomId, userId, false, true);
+      });
+
 
       socket.on("match:join", ({ roomId, sessionId, userId }) => {
         if (typeof userId === "string" && userId) {
@@ -192,12 +161,74 @@ export class RoomGateway {
 
         this.onMatchUpdated(session);
         this.io.to(roomId).emit("match:update", { roomId, session });
+
+        if (session.state.winnerId) {
+          const room = this.rooms.get(roomId);
+          if (room) {
+            room.status = "idle";
+            room.players = room.players.map((player) => ({ ...player, ready: false }));
+            this.io.to(roomId).emit("room:update", room);
+          }
+        }
       });
+
 
       socket.on("disconnect", () => {
         this.socketUserMap.delete(socket.id);
       });
     });
   }
+
+  private startRoomMatch(socketId: string, roomId: string, userId: string, requireReady: boolean, requireEnded: boolean): void {
+    const room = this.rooms.get(roomId);
+    if (!room || room.hostId !== userId) {
+      return;
+    }
+
+    if (room.players.length < 2) {
+      this.io.to(socketId).emit("room:error", { message: "至少需要 2 名玩家才能开局" });
+      return;
+    }
+
+    const currentSessionId = this.roomSessionMap.get(roomId);
+    if (requireEnded) {
+      const currentSession = currentSessionId ? this.getMatchSession(currentSessionId) : undefined;
+      if (!currentSession || !currentSession.state.winnerId) {
+        this.io.to(socketId).emit("room:error", { message: "当前对局尚未结束" });
+        return;
+      }
+    }
+
+    if (requireReady) {
+      const allReady = room.players.every((player) => player.ready);
+      if (!allReady) {
+        this.io.to(socketId).emit("room:error", { message: "请等待所有玩家准备后再开局" });
+        return;
+      }
+    }
+
+    let result: StartMatchResult;
+    try {
+      result = this.startMatch(room);
+    } catch (error) {
+      this.io.to(socketId).emit("room:error", {
+        message: error instanceof Error ? error.message : "创建对局失败"
+      });
+      return;
+    }
+
+    this.roomSessionMap.set(roomId, result.sessionId);
+    room.status = "playing";
+    this.io.to(roomId).emit("room:update", room);
+    this.io.to(roomId).emit("match:start", {
+      roomId,
+      sessionId: result.sessionId,
+      gameId: room.gameId,
+      mode: room.mode,
+      players: result.players,
+      startedAt: Date.now()
+    });
+  }
 }
+
 
