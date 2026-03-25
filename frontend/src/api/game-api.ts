@@ -1,7 +1,7 @@
 import { gameCatalog } from "@/data/game-catalog";
 import { httpRequest } from "@/lib/http-client";
 import type { CatalogSchema } from "@/types/game";
-import type { FriendRelation, LeaderboardItem, MatchSession, RoomState, UserSession } from "@/types/network";
+import type { FriendRelation, LeaderboardItem, MatchSession, PlayerStats, RoomState, UserSession } from "@/types/network";
 
 export function register(nickname: string, password: string): Promise<{ userId: string; nickname: string }> {
   return httpRequest("/api/auth/register", {
@@ -32,11 +32,20 @@ export function getFeatureFlags(): Promise<{
   return httpRequest("/api/feature-flags");
 }
 
+export function getCapabilities(): Promise<{ supportedGames: string[] }> {
+  return httpRequest("/api/capabilities");
+}
+
 export function getRooms(): Promise<{ rooms: RoomState[] }> {
   return httpRequest("/api/rooms");
 }
 
-export function createMatch(payload: { roomId: string; gameId: string; players: string[] }): Promise<MatchSession> {
+export function createMatch(payload: {
+  roomId: string;
+  gameId: string;
+  players: string[];
+  mode?: "online" | "ai" | "local";
+}): Promise<MatchSession> {
   return httpRequest<MatchSession>("/api/matches", {
     method: "POST",
     body: payload
@@ -57,6 +66,10 @@ export function applyMatchAction(sessionId: string, action: { playerId: string; 
 
 export function getLeaderboard(): Promise<{ leaderboard: LeaderboardItem[] }> {
   return httpRequest("/api/leaderboard");
+}
+
+export function getPlayerStats(userId: string): Promise<{ stats: PlayerStats; rank: number | null }> {
+  return httpRequest(`/api/stats/${userId}`);
 }
 
 export function getFriends(ownerId: string): Promise<{ friends: FriendRelation[] }> {

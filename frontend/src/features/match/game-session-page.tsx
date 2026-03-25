@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { applyMatchAction, createMatch, getMatch } from "@/api/game-api";
 
+import { HttpError } from "@/lib/http-client";
 import { getStoredSession } from "@/lib/session";
 import { getSocketClient } from "@/socket/client";
 import type { MatchSession } from "@/types/network";
@@ -17,12 +18,14 @@ export function GameSessionPage(): React.JSX.Element {
 
   const roomId = params.get("roomId") ?? "DEMO";
   const gameId = params.get("gameId") ?? "gomoku";
+  const selectedMode = (params.get("mode") as "online" | "ai" | "local" | null) ?? "online";
   const sessionId = params.get("sessionId");
   const playersParam = params.get("players");
 
 
   const [session, setSession] = useState<MatchSession | null>(null);
   const [feed, setFeed] = useState<string[]>([]);
+  const [sessionError, setSessionError] = useState<string | null>(null);
   const currentUserId = getStoredSession()?.userId ?? null;
 
 
@@ -54,7 +57,7 @@ export function GameSessionPage(): React.JSX.Element {
 
   useEffect(() => {
     void loadSessionOrCreate(`房间 ${roomId} 对局开始`);
-  }, [gameId, roomId, sessionId, players]);
+  }, [gameId, roomId, selectedMode, sessionId, players]);
 
   useEffect(() => {
     if (!sessionId) {
@@ -71,12 +74,12 @@ export function GameSessionPage(): React.JSX.Element {
     joinMatch();
 
     socket.on("connect", joinMatch);
-    socket.on("match:start", (payload: { roomId: string; sessionId: string; gameId: string; players: string[] }) => {
+    socket.on("match:start", (payload: { roomId: string; sessionId: string; gameId: string; mode: "online" | "ai" | "local"; players: string[] }) => {
       if (payload.roomId !== roomId) {
         return;
       }
       navigate(
-        `/session?roomId=${encodeURIComponent(payload.roomId)}&sessionId=${encodeURIComponent(payload.sessionId)}&gameId=${encodeURIComponent(payload.gameId)}&players=${encodeURIComponent(payload.players.join(","))}`
+        `/session?roomId=${encodeURIComponent(payload.roomId)}&sessionId=${encodeURIComponent(payload.sessionId)}&gameId=${encodeURIComponent(payload.gameId)}&mode=${encodeURIComponent(payload.mode)}&players=${encodeURIComponent(payload.players.join(","))}`
       );
     });
     socket.on("match:update", (payload: { roomId: string; session: MatchSession }) => {
@@ -171,6 +174,13 @@ export function GameSessionPage(): React.JSX.Element {
         <p className="text-xs text-slate-300">
           {isParticipant ? (canAct ? "当前轮到你落子" : "等待对手回合") : "你当前为观战模式，仅可查看对局"}
         </p>
+        {sessionError ? <p className="text-xs text-amber-300">{sessionError}</p> : null}
+        {sessionError ? (
+          <Button variant="ghost" onClick={() => navigate("/lobby")}>
+            返回大厅
+          </Button>
+        ) : null}
+
 
       </Card>
       <Card className="flex flex-col gap-3">
@@ -211,14 +221,19 @@ export function GameSessionPage(): React.JSX.Element {
       return;
     }
 
-    const next = await applyMatchAction(session.sessionId, {
-      playerId: actorId,
-      type: actionType,
-      payload: { position }
-    });
+    try {
+      const next = await applyMatchAction(session.sessionId, {
+        playerId: actorId,
+        type: actionType,
+        payload: { position }
+      });
 
-    setSession(next);
-    setFeed((prev) => [`第 ${next.state.turn} 回合：${actorId} 落子 ${position}`, ...prev].slice(0, 20));
+      setSession(next);
+      setFeed((prev) => [`第 ${next.state.turn} 回合：${actorId} 落子 ${position}`, ...prev].slice(0, 20));
+    } catch (error) {
+      const errMessage = error instanceof Error ? error.message : "落子失败";
+      setFeed((prev) => [`系统提示：${errMessage}`, ...prev].slice(0, 20));
+    }
   }
 
 
@@ -238,13 +253,17 @@ export function GameSessionPage(): React.JSX.Element {
 
 
   async function loadSessionOrCreate(message: string): Promise<void> {
+    setSessionError(null);
+
     if (sessionId) {
       try {
         const existing = await getMatch(sessionId);
         setSession(existing);
         setFeed([`${message}（已连接服务端会话）`]);
         return;
-      } catch {
+      } catch (error) {
+        const fallbackMessage = error instanceof Error ? error.message : "会话恢复失败";
+        setFeed((prev) => [`系统提示：${fallbackMessage}，正在尝试重建会话`, ...prev].slice(0, 20));
       }
     }
 
@@ -252,10 +271,27 @@ export function GameSessionPage(): React.JSX.Element {
   }
 
   async function createNewSession(message: string): Promise<void> {
-    const result = await createMatch({ roomId, gameId, players });
-    setSession(result);
-    setFeed([message]);
+    try {
+      const result = await createMatch({ roomId, gameId, players, mode: selectedMode });
+      setSession(result);
+      setSessionError(null);
+      setFeed([message]);
+    } catch (error) {
+      const errMessage = resolveSessionErrorMessage(error);
+      setSession(null);
+      setSessionError(errMessage);
+      setFeed((prev) => [`系统提示：${errMessage}`, ...prev].slice(0, 20));
+    }
   }
 }
+
+function resolveSessionErrorMessage(error: unknown): string {
+  if (error instanceof HttpError && error.status === 403) {
+    return "当前游戏或模式暂不可开局，请返回大厅选择可用条目";
+  }
+  return error instanceof Error ? error.message : "创建对局失败";
+}
+
+
 
 

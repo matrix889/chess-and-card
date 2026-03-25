@@ -9,8 +9,8 @@ export class StatsService {
   private readonly stats = new Map<string, PlayerStats>();
 
   public recordResult(winnerId: string, loserId: string): void {
-    const winner = this.stats.get(winnerId) ?? { userId: winnerId, wins: 0, losses: 0, score: 1200 };
-    const loser = this.stats.get(loserId) ?? { userId: loserId, wins: 0, losses: 0, score: 1200 };
+    const winner = this.getPlayerStats(winnerId);
+    const loser = this.getPlayerStats(loserId);
 
     winner.wins += 1;
     winner.score += 15;
@@ -23,5 +23,15 @@ export class StatsService {
 
   public leaderboard(): PlayerStats[] {
     return [...this.stats.values()].sort((a, b) => b.score - a.score);
+  }
+
+  public getPlayerStats(userId: string): PlayerStats {
+    return this.stats.get(userId) ?? { userId, wins: 0, losses: 0, score: 1200 };
+  }
+
+  public getRank(userId: string): number | null {
+    const leaderboard = this.leaderboard();
+    const index = leaderboard.findIndex((item) => item.userId === userId);
+    return index >= 0 ? index + 1 : null;
   }
 }

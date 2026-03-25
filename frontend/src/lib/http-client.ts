@@ -4,6 +4,15 @@ type RequestOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
 };
 
+export class HttpError extends Error {
+  public readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "HttpError";
+    this.status = status;
+  }
+}
 
 export async function httpRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers = new Headers(options.headers);
@@ -28,8 +37,9 @@ export async function httpRequest<T>(path: string, options: RequestOptions = {})
     } catch {
       message = fallback;
     }
-    throw new Error(message);
+    throw new HttpError(message, response.status);
   }
+
 
 
   return (await response.json()) as T;

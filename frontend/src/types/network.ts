@@ -46,3 +46,10 @@ export interface LeaderboardItem {
   losses: number;
   score: number;
 }
+
+export interface PlayerStats {
+  userId: string;
+  wins: number;
+  losses: number;
+  score: number;
+}

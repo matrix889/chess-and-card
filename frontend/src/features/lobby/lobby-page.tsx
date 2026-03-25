@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { getCatalog, getFeatureFlags } from "@/api/game-api";
+import { getCapabilities, getCatalog, getFeatureFlags } from "@/api/game-api";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -30,13 +30,25 @@ export function LobbyPage(): React.JSX.Element {
   const [phase, setPhase] = useState("all");
   const [query, setQuery] = useState("");
   const [catalog, setCatalog] = useState<CatalogSchema>({ regions: [] });
-  const [flags, setFlags] = useState<{ gamePhases: Record<string, "P1" | "P2" | "P3"> } | null>(null);
+  const [flags, setFlags] = useState<{
+    gamePhases: Record<string, "P1" | "P2" | "P3">;
+    modes: { ai: boolean; local: boolean; online: boolean };
+  } | null>(null);
+  const [supportedGames, setSupportedGames] = useState<string[] | null>(null);
 
   useEffect(() => {
     void (async () => {
-      const [catalogData, flagData] = await Promise.all([getCatalog(), getFeatureFlags()]);
-      setCatalog(catalogData);
-      setFlags(flagData);
+      try {
+        const [catalogData, flagData, capabilityData] = await Promise.all([getCatalog(), getFeatureFlags(), getCapabilities()]);
+        setCatalog(catalogData);
+        setFlags(flagData);
+        setSupportedGames(capabilityData.supportedGames);
+      } catch {
+        const [catalogData, flagData] = await Promise.all([getCatalog(), getFeatureFlags()]);
+        setCatalog(catalogData);
+        setFlags(flagData);
+        setSupportedGames(null);
+      }
     })();
   }, []);
 
@@ -51,7 +63,7 @@ export function LobbyPage(): React.JSX.Element {
       });
   }, [catalog.regions, phase, query, region]);
 
-  const playableCount = useMemo(() => games.filter((game) => resolvePhase(game, flags) === "P1").length, [flags, games]);
+  const playableCount = useMemo(() => games.filter((game) => isOnlineLaunchable(game, flags, supportedGames)).length, [flags, games, supportedGames]);
 
   return (
     <section className="flex flex-col gap-6">
@@ -85,7 +97,7 @@ export function LobbyPage(): React.JSX.Element {
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {games.map((game) => (
-          <GameCard key={game.id} game={game} onLaunch={handleLaunch} phase={resolvePhase(game, flags)} />
+          <GameCard key={game.id} game={game} onLaunch={handleLaunch} phase={resolvePhase(game, flags)} launchable={isOnlineLaunchable(game, flags, supportedGames)} />
         ))}
       </div>
     </section>
@@ -105,14 +117,15 @@ export function LobbyPage(): React.JSX.Element {
 function GameCard({
   game,
   onLaunch,
-  phase
+  phase,
+  launchable
 }: {
   game: GameItem & { region: string };
   onLaunch: (game: GameItem) => void;
   phase: "P1" | "P2" | "P3";
+  launchable: boolean;
 }): React.JSX.Element {
   const kind = game.type === "card" ? "卡牌" : "棋类";
-  const launchable = phase === "P1";
 
   return (
     <Card className="flex flex-col gap-4 transition hover:-translate-y-0.5 hover:border-cyan-300/30">
@@ -133,7 +146,7 @@ function GameCard({
         ))}
       </div>
       <Button variant={launchable ? "default" : "outline"} className="w-full" onClick={() => launchable && onLaunch(game)}>
-        {launchable ? "立即开局" : "即将上线"}
+        {launchable ? "立即开局" : phase === "P1" ? "暂不可用" : "即将上线"}
       </Button>
     </Card>
   );
@@ -148,6 +161,25 @@ function formatMode(mode: GameItem["modes"][number]): string {
   return map[mode];
 }
 
-function resolvePhase(game: GameItem, flags: { gamePhases: Record<string, "P1" | "P2" | "P3"> } | null): "P1" | "P2" | "P3" {
+function resolvePhase(
+  game: GameItem,
+  flags: {
+    gamePhases: Record<string, "P1" | "P2" | "P3">;
+    modes: { ai: boolean; local: boolean; online: boolean };
+  } | null
+): "P1" | "P2" | "P3" {
   return flags?.gamePhases[game.id] ?? game.phase;
 }
+
+function isOnlineLaunchable(
+  game: GameItem,
+  flags: {
+    gamePhases: Record<string, "P1" | "P2" | "P3">;
+    modes: { ai: boolean; local: boolean; online: boolean };
+  } | null,
+  supportedGames: string[] | null
+): boolean {
+  const capabilityReady = supportedGames ? supportedGames.includes(game.id) : true;
+  return resolvePhase(game, flags) === "P1" && game.modes.includes("online") && (flags?.modes.online ?? true) && capabilityReady;
+}
+ 

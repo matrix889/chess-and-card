@@ -22,10 +22,34 @@ export interface StartMatchResult {
   players: string[];
 }
 
+const roomModes: RoomState["mode"][] = ["ai", "local", "online"];
+const maxRoomPlayers = 2;
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function normalizeRoomId(value: unknown): string | null {
+  if (!isNonEmptyString(value)) {
+    return null;
+  }
+  const roomId = value.trim().toUpperCase();
+  return /^[A-Z0-9]{4,12}$/.test(roomId) ? roomId : null;
+}
+
+function normalizeRoomMode(mode: unknown): RoomState["mode"] | null {
+  if (typeof mode !== "string") {
+    return null;
+  }
+  return roomModes.includes(mode as RoomState["mode"]) ? (mode as RoomState["mode"]) : null;
+}
+
+
 export class RoomGateway {
   private readonly rooms = new Map<string, RoomState>();
   private readonly roomSessionMap = new Map<string, string>();
   private readonly socketUserMap = new Map<string, string>();
+  private readonly userRoomMap = new Map<string, string>();
 
 
   constructor(
@@ -45,85 +69,166 @@ export class RoomGateway {
   private bindEvents(): void {
     this.io.on("connection", (socket) => {
       socket.on("room:create", ({ roomId, hostId, nickname, gameId, mode }) => {
-        this.socketUserMap.set(socket.id, hostId);
+        const normalizedRoomId = normalizeRoomId(roomId);
+        const normalizedMode = normalizeRoomMode(mode);
+        const actorId = this.resolveSocketUserId(socket.id, hostId);
+        if (!normalizedRoomId || !actorId || !isNonEmptyString(nickname) || !isNonEmptyString(gameId) || !normalizedMode) {
+          socket.emit("room:error", { message: "房间创建参数无效" });
+          return;
+        }
+
+        if (this.rooms.has(normalizedRoomId)) {
+          socket.emit("room:error", { message: "房间号已存在，请更换后重试" });
+          return;
+        }
+
 
         const room: RoomState = {
-          roomId,
-          hostId,
+          roomId: normalizedRoomId,
+          hostId: actorId,
           gameId,
-          mode,
+          mode: normalizedMode,
           status: "idle",
-          players: [{ userId: hostId, nickname, ready: false }]
+          players: [{ userId: actorId, nickname, ready: false }]
         };
-        this.rooms.set(roomId, room);
-        socket.join(roomId);
-        this.io.to(roomId).emit("room:update", room);
+        this.rooms.set(normalizedRoomId, room);
+        socket.join(normalizedRoomId);
+        this.io.to(normalizedRoomId).emit("room:update", room);
       });
 
       socket.on("room:join", ({ roomId, userId, nickname }) => {
-        this.socketUserMap.set(socket.id, userId);
+        const normalizedRoomId = normalizeRoomId(roomId);
+        const actorId = this.resolveSocketUserId(socket.id, userId);
+        if (!normalizedRoomId || !actorId || !isNonEmptyString(nickname)) {
+          socket.emit("room:error", { message: "加入房间参数无效" });
+          return;
+        }
 
-        const room = this.rooms.get(roomId);
+
+        const room = this.rooms.get(normalizedRoomId);
         if (!room) {
           socket.emit("room:error", { message: "room not found" });
           return;
         }
 
-        const exists = room.players.some((player) => player.userId === userId);
-        if (!exists) {
-          room.players.push({ userId, nickname, ready: false });
+        if (room.status === "playing") {
+          socket.emit("room:error", { message: "对局进行中，暂不可加入" });
+          return;
         }
 
-        socket.join(roomId);
-        this.io.to(roomId).emit("room:update", room);
+        const exists = room.players.some((player) => player.userId === actorId);
+        if (!exists && !this.bindUserToRoom(actorId, normalizedRoomId)) {
+          socket.emit("room:error", { message: "你已在其他房间中，请先离开后再加入" });
+          return;
+        }
+
+        if (!exists && room.players.length >= maxRoomPlayers) {
+          socket.emit("room:error", { message: "房间已满" });
+          return;
+        }
+
+        if (!exists) {
+          room.players.push({ userId: actorId, nickname, ready: false });
+        } else {
+          this.userRoomMap.set(actorId, normalizedRoomId);
+        }
+
+
+        socket.join(normalizedRoomId);
+        this.io.to(normalizedRoomId).emit("room:update", room);
       });
 
       socket.on("room:toggle-ready", ({ roomId, userId }) => {
-        const room = this.rooms.get(roomId);
+        const normalizedRoomId = normalizeRoomId(roomId);
+        const actorId = this.resolveSocketUserId(socket.id, userId);
+        if (!normalizedRoomId || !actorId) {
+          socket.emit("room:error", { message: "身份校验失败" });
+          return;
+        }
+
+        const room = this.rooms.get(normalizedRoomId);
         if (!room) {
+          socket.emit("room:error", { message: "room not found" });
+          return;
+        }
+
+        if (!room.players.some((player) => player.userId === actorId)) {
+          socket.emit("room:error", { message: "你不在该房间中" });
           return;
         }
 
         room.players = room.players.map((player) =>
-          player.userId === userId ? { ...player, ready: !player.ready } : player
+          player.userId === actorId ? { ...player, ready: !player.ready } : player
         );
-        this.io.to(roomId).emit("room:update", room);
+        this.io.to(normalizedRoomId).emit("room:update", room);
       });
 
       socket.on("room:start", ({ roomId, userId }) => {
-        this.startRoomMatch(socket.id, roomId, userId, true, false);
+        const normalizedRoomId = normalizeRoomId(roomId);
+        const actorId = this.resolveSocketUserId(socket.id, userId);
+        if (!normalizedRoomId || !actorId) {
+          socket.emit("room:error", { message: "身份校验失败" });
+          return;
+        }
+        this.startRoomMatch(socket.id, normalizedRoomId, actorId, true, false);
       });
 
       socket.on("room:rematch", ({ roomId, userId }) => {
-        this.startRoomMatch(socket.id, roomId, userId, false, true);
+        const normalizedRoomId = normalizeRoomId(roomId);
+        const actorId = this.resolveSocketUserId(socket.id, userId);
+        if (!normalizedRoomId || !actorId) {
+          socket.emit("room:error", { message: "身份校验失败" });
+          return;
+        }
+        this.startRoomMatch(socket.id, normalizedRoomId, actorId, false, true);
       });
 
 
       socket.on("match:join", ({ roomId, sessionId, userId }) => {
-        if (typeof userId === "string" && userId) {
-          this.socketUserMap.set(socket.id, userId);
+        const normalizedRoomId = normalizeRoomId(roomId);
+        const actorId = this.resolveSocketUserId(socket.id, userId);
+        if (!normalizedRoomId || !isNonEmptyString(sessionId) || !actorId) {
+          socket.emit("room:error", { message: "加入对局参数无效" });
+          return;
         }
 
-        const expectedSessionId = this.roomSessionMap.get(roomId);
+        const expectedSessionId = this.roomSessionMap.get(normalizedRoomId);
 
         if (!expectedSessionId || expectedSessionId !== sessionId) {
           socket.emit("room:error", { message: "对局不存在或已结束" });
           return;
         }
 
-        socket.join(roomId);
+        const room = this.rooms.get(normalizedRoomId);
+        if (!room || !room.players.some((player) => player.userId === actorId)) {
+          socket.emit("room:error", { message: "你不在该房间中" });
+          return;
+        }
+
+        socket.join(normalizedRoomId);
         const session = this.getMatchSession(sessionId);
         if (session) {
-          socket.emit("match:update", { roomId, session });
+          socket.emit("match:update", { roomId: normalizedRoomId, session });
         }
       });
 
       socket.on("match:action", ({ roomId, sessionId, action }) => {
-        const expectedSessionId = this.roomSessionMap.get(roomId);
+        const normalizedRoomId = normalizeRoomId(roomId);
+        const gameAction = action as GameAction;
+        const actorId = this.resolveSocketUserId(socket.id, gameAction?.playerId);
+
+        if (!normalizedRoomId || !isNonEmptyString(sessionId) || !gameAction || !actorId) {
+          socket.emit("room:error", { message: "落子参数无效" });
+          return;
+        }
+
+        const expectedSessionId = this.roomSessionMap.get(normalizedRoomId);
         if (!expectedSessionId || expectedSessionId !== sessionId) {
           socket.emit("room:error", { message: "对局不存在或已结束" });
           return;
         }
+
+        gameAction.playerId = actorId;
 
         const currentSession = this.getMatchSession(sessionId);
         if (!currentSession) {
@@ -131,7 +236,6 @@ export class RoomGateway {
           return;
         }
 
-        const gameAction = action as GameAction;
         if (currentSession.state.winnerId) {
           socket.emit("room:error", { message: "对局已结束" });
           return;
@@ -160,28 +264,100 @@ export class RoomGateway {
         }
 
         this.onMatchUpdated(session);
-        this.io.to(roomId).emit("match:update", { roomId, session });
+        this.io.to(normalizedRoomId).emit("match:update", { roomId: normalizedRoomId, session });
 
         if (session.state.winnerId) {
-          const room = this.rooms.get(roomId);
+          const room = this.rooms.get(normalizedRoomId);
           if (room) {
             room.status = "idle";
             room.players = room.players.map((player) => ({ ...player, ready: false }));
-            this.io.to(roomId).emit("room:update", room);
+            this.io.to(normalizedRoomId).emit("room:update", room);
           }
         }
       });
 
 
       socket.on("disconnect", () => {
-        this.socketUserMap.delete(socket.id);
+        this.handleSocketDisconnect(socket.id);
       });
     });
   }
 
+  private handleSocketDisconnect(socketId: string): void {
+    const userId = this.socketUserMap.get(socketId);
+    this.socketUserMap.delete(socketId);
+    if (!userId) {
+      return;
+    }
+
+    this.userRoomMap.delete(userId);
+
+    for (const [roomId, room] of [...this.rooms.entries()]) {
+      const existedInRoom = room.players.some((player) => player.userId === userId);
+      if (!existedInRoom) {
+        continue;
+      }
+
+      room.players = room.players.filter((player) => player.userId !== userId);
+
+      if (room.players.length === 0) {
+        this.rooms.delete(roomId);
+        this.roomSessionMap.delete(roomId);
+        continue;
+      }
+
+
+      if (room.hostId === userId) {
+        room.hostId = room.players[0].userId;
+      }
+
+      if (room.status === "playing" && room.players.length < 2) {
+        room.status = "idle";
+        room.players = room.players.map((player) => ({ ...player, ready: false }));
+        this.roomSessionMap.delete(roomId);
+      }
+
+      this.io.to(roomId).emit("room:update", room);
+    }
+  }
+
+  private bindUserToRoom(userId: string, roomId: string): boolean {
+    const occupiedRoomId = this.userRoomMap.get(userId);
+    if (occupiedRoomId && occupiedRoomId !== roomId) {
+      return false;
+    }
+    this.userRoomMap.set(userId, roomId);
+    return true;
+  }
+
+  private resolveSocketUserId(socketId: string, claimedUserId: unknown): string | null {
+    if (!isNonEmptyString(claimedUserId)) {
+      return null;
+    }
+    const mappedUserId = this.socketUserMap.get(socketId);
+    if (mappedUserId && mappedUserId !== claimedUserId) {
+      return null;
+    }
+    this.socketUserMap.set(socketId, claimedUserId);
+    return claimedUserId;
+  }
+
+
+
   private startRoomMatch(socketId: string, roomId: string, userId: string, requireReady: boolean, requireEnded: boolean): void {
     const room = this.rooms.get(roomId);
-    if (!room || room.hostId !== userId) {
+    if (!room) {
+      this.io.to(socketId).emit("room:error", { message: "room not found" });
+      return;
+    }
+
+    if (room.hostId !== userId) {
+      this.io.to(socketId).emit("room:error", { message: "仅房主可发起开局" });
+      return;
+    }
+
+    if (room.status === "playing") {
+      this.io.to(socketId).emit("room:error", { message: "对局进行中，请等待结束后再操作" });
       return;
     }
 
@@ -206,6 +382,7 @@ export class RoomGateway {
         return;
       }
     }
+
 
     let result: StartMatchResult;
     try {

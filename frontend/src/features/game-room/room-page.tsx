@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { getRooms } from "@/api/game-api";
+import { getCapabilities, getFeatureFlags, getRooms } from "@/api/game-api";
 import { getStoredSession } from "@/lib/session";
 import { getSocketClient } from "@/socket/client";
 import type { RoomState } from "@/types/network";
@@ -19,9 +19,12 @@ export function RoomPage(): React.JSX.Element {
   const session = getStoredSession();
   const [roomIdInput, setRoomIdInput] = useState("");
   const [room, setRoom] = useState<RoomState | null>(null);
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [rooms, setRooms] = useState<RoomState[]>([]);
+
   const [friendId, setFriendId] = useState("");
   const [notice, setNotice] = useState("准备后由房主开局");
+  const [launchGuard, setLaunchGuard] = useState<{ allowed: boolean; reason: string }>({ allowed: true, reason: "" });
 
   useEffect(() => {
     if (!session) {
@@ -29,19 +32,48 @@ export function RoomPage(): React.JSX.Element {
       return;
     }
 
+    void (async () => {
+      try {
+        const [flags, capabilities] = await Promise.all([getFeatureFlags(), getCapabilities()]);
+        const guard = resolveLaunchGuard(selectedGame, selectedMode, flags, capabilities.supportedGames);
+        setLaunchGuard(guard);
+        if (!guard.allowed) {
+          setNotice(guard.reason);
+        }
+      } catch {
+        try {
+          const flags = await getFeatureFlags();
+          const guard = resolveLaunchGuard(selectedGame, selectedMode, flags, null);
+          setLaunchGuard(guard);
+          if (!guard.allowed) {
+            setNotice(guard.reason);
+          }
+        } catch {
+          setLaunchGuard({ allowed: true, reason: "" });
+          setNotice("连接服务异常，已进入兼容模式，请稍后重试");
+        }
+      }
+    })();
+
     const socket = getSocketClient();
     socket.on("room:update", (nextRoom: RoomState) => {
+      if (!isCurrentUserInRoom(nextRoom, session.userId)) {
+        return;
+      }
+      if (activeRoomId && nextRoom.roomId !== activeRoomId) {
+        return;
+      }
       setRoom(nextRoom);
+      setActiveRoomId(nextRoom.roomId);
       void refreshRooms();
     });
+
     socket.on("room:error", (payload: { message: string }) => setNotice(payload.message));
-    socket.on("match:start", (payload: { roomId: string; sessionId: string; gameId: string; players: string[] }) => {
+    socket.on("match:start", (payload: { roomId: string; sessionId: string; gameId: string; mode: "online" | "ai" | "local"; players: string[] }) => {
       navigate(
-        `/session?roomId=${encodeURIComponent(payload.roomId)}&sessionId=${encodeURIComponent(payload.sessionId)}&gameId=${encodeURIComponent(payload.gameId)}&players=${encodeURIComponent(payload.players.join(","))}`
+        `/session?roomId=${encodeURIComponent(payload.roomId)}&sessionId=${encodeURIComponent(payload.sessionId)}&gameId=${encodeURIComponent(payload.gameId)}&mode=${encodeURIComponent(payload.mode)}&players=${encodeURIComponent(payload.players.join(","))}`
       );
     });
-
-
 
     void refreshRooms();
 
@@ -50,9 +82,12 @@ export function RoomPage(): React.JSX.Element {
       socket.off("room:error");
       socket.off("match:start");
     };
-  }, [navigate, selectedGame, session]);
+  }, [activeRoomId, navigate, selectedGame, selectedMode, session]);
 
   const isHost = useMemo(() => room?.hostId === session?.userId, [room?.hostId, session?.userId]);
+  const roomActionsDisabled = !launchGuard.allowed;
+  const compatibleRooms = useMemo(() => rooms.filter((item) => item.gameId === selectedGame && item.mode === selectedMode), [rooms, selectedGame, selectedMode]);
+
 
   if (!session) {
     return <section className="text-sm text-slate-200">请先登录后再使用好友房间。</section>;
@@ -72,9 +107,10 @@ export function RoomPage(): React.JSX.Element {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Input value={roomIdInput} onChange={(event) => setRoomIdInput(event.target.value.toUpperCase())} placeholder="输入房间号，如 A7K9" />
-          <Button onClick={createRoom}>创建房间</Button>
-          <Button variant="outline" onClick={joinRoom}>
+          <Input value={roomIdInput} onChange={(event) => setRoomIdInput(event.target.value.toUpperCase().replace(/\s+/g, ""))} placeholder="输入房间号，如 A7K9（4-12位字母数字）" />
+
+          <Button onClick={createRoom} disabled={roomActionsDisabled}>创建房间</Button>
+          <Button variant="outline" onClick={joinRoom} disabled={roomActionsDisabled}>
             加入房间
           </Button>
           <Button variant="ghost" onClick={() => void refreshRooms()}>
@@ -97,31 +133,38 @@ export function RoomPage(): React.JSX.Element {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button onClick={toggleReady} disabled={!room}>
+          <Button onClick={toggleReady} disabled={!room || roomActionsDisabled}>
             准备 / 取消准备
           </Button>
-          <Button variant="outline" onClick={startMatch} disabled={!room || !isHost}>
+          <Button variant="outline" onClick={startMatch} disabled={!room || !isHost || roomActionsDisabled}>
             开始对局
           </Button>
         </div>
 
         <p className="text-xs text-slate-300">{notice}</p>
+        {roomActionsDisabled ? (
+          <p className="text-xs text-amber-300">当前游戏或模式暂不可用，请返回大厅选择可开局条目。</p>
+        ) : null}
       </Card>
 
       <Card className="flex flex-col gap-3">
         <h3 className="text-lg font-semibold text-white">在线房间（可加入）</h3>
         <div className="flex max-h-72 flex-col gap-2 overflow-auto pr-1">
-          {rooms.map((item) => (
-            <button
-              key={item.roomId}
-              className="rounded-lg border border-white/10 bg-white/5 p-2 text-left text-sm text-slate-200 hover:bg-white/10"
-              onClick={() => {
-                setRoomIdInput(item.roomId);
-              }}
-            >
-              #{item.roomId} · {item.gameId} · {item.players.length} 人
-            </button>
-          ))}
+          {compatibleRooms.length === 0 ? (
+            <p className="text-sm text-slate-300">当前游戏/模式暂无可加入房间</p>
+          ) : (
+            compatibleRooms.map((item) => (
+              <button
+                key={item.roomId}
+                className="rounded-lg border border-white/10 bg-white/5 p-2 text-left text-sm text-slate-200 hover:bg-white/10"
+                onClick={() => {
+                  setRoomIdInput(item.roomId);
+                }}
+              >
+                #{item.roomId} · {item.gameId} · {formatMode(item.mode)} · {item.players.length}/2 人 · {item.status === "playing" ? "对局中" : "可加入"}
+              </button>
+            ))
+          )}
         </div>
 
         <h3 className="text-lg font-semibold text-white">邀请好友</h3>
@@ -137,19 +180,34 @@ export function RoomPage(): React.JSX.Element {
   );
 
   async function refreshRooms(): Promise<void> {
-    const response = await getRooms();
-    setRooms(response.rooms);
+    try {
+      const response = await getRooms();
+      setRooms(response.rooms);
+    } catch {
+      setNotice("房间列表刷新失败，请稍后重试");
+    }
   }
 
+
   function createRoom(): void {
+    if (!launchGuard.allowed) {
+      setNotice(launchGuard.reason);
+      return;
+    }
+
     const currentSession = session;
     if (!currentSession) {
       setNotice("请先登录");
       return;
     }
 
+    const roomId = normalizeRoomId(roomIdInput) ?? randomRoomId();
+    if (!normalizeRoomId(roomId)) {
+      setNotice("房间号需为 4-12 位字母数字");
+      return;
+    }
+
     const socket = getSocketClient();
-    const roomId = roomIdInput.trim() || randomRoomId();
     setRoomIdInput(roomId);
     socket.emit("room:create", {
       roomId,
@@ -158,28 +216,53 @@ export function RoomPage(): React.JSX.Element {
       gameId: selectedGame,
       mode: selectedMode
     });
+    setActiveRoomId(roomId);
     setNotice(`已创建房间 #${roomId}`);
+
   }
 
   function joinRoom(): void {
+    if (!launchGuard.allowed) {
+      setNotice(launchGuard.reason);
+      return;
+    }
+
     const currentSession = session;
     if (!currentSession) {
       setNotice("请先登录");
       return;
     }
 
-    const roomId = roomIdInput.trim();
+    const roomId = normalizeRoomId(roomIdInput);
     if (!roomId) {
-      setNotice("请先输入房间号");
+      setNotice("房间号需为 4-12 位字母数字");
       return;
     }
+
+    const targetRoom = rooms.find((item) => item.roomId === roomId);
+    if (targetRoom && (targetRoom.gameId !== selectedGame || targetRoom.mode !== selectedMode)) {
+      setNotice("该房间与当前游戏/模式不匹配，请切换后再加入");
+      return;
+    }
+    if (targetRoom?.status === "playing") {
+      setNotice("该房间正在对局中，暂不可加入");
+      return;
+    }
+    if (targetRoom && targetRoom.players.length >= 2 && !targetRoom.players.some((item) => item.userId === currentSession.userId)) {
+      setNotice("该房间已满");
+      return;
+    }
+
     const socket = getSocketClient();
+
     socket.emit("room:join", {
       roomId,
       userId: currentSession.userId,
       nickname: currentSession.nickname
     });
+    setActiveRoomId(roomId);
     setNotice(`正在加入 #${roomId}`);
+
   }
 
   function toggleReady(): void {
@@ -192,6 +275,11 @@ export function RoomPage(): React.JSX.Element {
   }
 
   function startMatch(): void {
+    if (!launchGuard.allowed) {
+      setNotice(launchGuard.reason);
+      return;
+    }
+
     const currentSession = session;
     if (!room || !currentSession) {
       return;
@@ -201,6 +289,16 @@ export function RoomPage(): React.JSX.Element {
   }
 
 }
+
+function isCurrentUserInRoom(room: RoomState, userId: string): boolean {
+  return room.players.some((player) => player.userId === userId);
+}
+
+function normalizeRoomId(value: string): string | null {
+  const roomId = value.trim().toUpperCase();
+  return /^[A-Z0-9]{4,12}$/.test(roomId) ? roomId : null;
+}
+
 
 function randomRoomId(): string {
   return Math.random().toString(36).slice(2, 6).toUpperCase();
@@ -213,4 +311,23 @@ function formatMode(mode: "online" | "ai" | "local"): string {
     local: "本地双人"
   };
   return map[mode];
+}
+
+function resolveLaunchGuard(
+  gameId: string,
+  mode: "online" | "ai" | "local",
+  flags: { gamePhases: Record<string, "P1" | "P2" | "P3">; modes: { ai: boolean; local: boolean; online: boolean } },
+  supportedGames: string[] | null
+): { allowed: boolean; reason: string } {
+  const phase = flags.gamePhases[gameId] ?? "P3";
+  if (phase !== "P1") {
+    return { allowed: false, reason: `游戏 ${gameId} 尚未开放` };
+  }
+  if (!flags.modes[mode]) {
+    return { allowed: false, reason: `模式 ${mode} 暂未开放` };
+  }
+  if (supportedGames && !supportedGames.includes(gameId)) {
+    return { allowed: false, reason: `游戏 ${gameId} 引擎暂未接入` };
+  }
+  return { allowed: true, reason: "" };
 }

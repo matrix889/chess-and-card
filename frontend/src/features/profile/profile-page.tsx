@@ -4,10 +4,10 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { acceptFriend, getFriends, getLeaderboard, login, register, requestFriend } from "@/api/game-api";
+import { acceptFriend, getFriends, getLeaderboard, getPlayerStats, login, register, requestFriend } from "@/api/game-api";
 
 import { clearStoredSession, getStoredSession, setStoredSession } from "@/lib/session";
-import type { FriendRelation, LeaderboardItem, UserSession } from "@/types/network";
+import type { FriendRelation, LeaderboardItem, PlayerStats, UserSession } from "@/types/network";
 
 export function ProfilePage(): React.JSX.Element {
   const [nickname, setNickname] = useState("");
@@ -16,6 +16,8 @@ export function ProfilePage(): React.JSX.Element {
   const [session, setSession] = useState<UserSession | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardItem[]>([]);
   const [friends, setFriends] = useState<FriendRelation[]>([]);
+  const [myStats, setMyStats] = useState<PlayerStats | null>(null);
+  const [myRank, setMyRank] = useState<number | null>(null);
   const [friendTargetId, setFriendTargetId] = useState("");
 
 
@@ -25,6 +27,7 @@ export function ProfilePage(): React.JSX.Element {
     void refreshLeaderboard();
     if (stored) {
       void refreshFriends(stored.userId);
+      void refreshMyStats(stored.userId);
     }
   }, []);
 
@@ -81,7 +84,27 @@ export function ProfilePage(): React.JSX.Element {
         </Button>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <Medal size={18} className="text-indigo-200" />
+            <h3 className="text-base font-semibold text-white">我的战绩</h3>
+          </div>
+          <div className="flex flex-col gap-2 text-sm text-slate-200">
+            {!session ? (
+              <p className="text-slate-300">登录后可查看个人战绩</p>
+            ) : !myStats ? (
+              <p className="text-slate-300">暂无对局数据</p>
+            ) : (
+              <>
+                <p className="rounded-lg border border-white/10 bg-white/5 p-2">用户：{myStats.userId}</p>
+                <p className="rounded-lg border border-white/10 bg-white/5 p-2">战绩：{myStats.wins}W/{myStats.losses}L</p>
+                <p className="rounded-lg border border-white/10 bg-white/5 p-2">积分：{myStats.score}</p>
+                <p className="rounded-lg border border-white/10 bg-white/5 p-2">排名：{myRank ? `#${myRank}` : "暂未上榜"}</p>
+              </>
+            )}
+          </div>
+        </Card>
 
         <Card className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
@@ -134,6 +157,12 @@ export function ProfilePage(): React.JSX.Element {
     setFriends(response.friends);
   }
 
+  async function refreshMyStats(userId: string): Promise<void> {
+    const response = await getPlayerStats(userId);
+    setMyStats(response.stats);
+    setMyRank(response.rank);
+  }
+
   async function handleRegister(): Promise<void> {
     if (!nickname || !password) {
       setMessage("请输入昵称和密码");
@@ -152,7 +181,7 @@ export function ProfilePage(): React.JSX.Element {
     setStoredSession(result);
     setSession(result);
     setMessage(`登录成功，欢迎 ${result.nickname}`);
-    await refreshFriends(result.userId);
+    await Promise.all([refreshFriends(result.userId), refreshMyStats(result.userId)]);
   }
 
   async function handleRequestFriend(): Promise<void> {
@@ -187,6 +216,8 @@ export function ProfilePage(): React.JSX.Element {
     clearStoredSession();
     setSession(null);
     setFriends([]);
+    setMyStats(null);
+    setMyRank(null);
     setMessage("已退出登录");
   }
 }
