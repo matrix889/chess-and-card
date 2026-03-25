@@ -82,6 +82,10 @@ export class RoomGateway {
           return;
         }
 
+        if (!this.bindUserToRoom(actorId, normalizedRoomId)) {
+          socket.emit("room:error", { message: "你已在其他房间中，请先离开后再创建" });
+          return;
+        }
 
         const room: RoomState = {
           roomId: normalizedRoomId,
@@ -183,6 +187,29 @@ export class RoomGateway {
         this.startRoomMatch(socket.id, normalizedRoomId, actorId, false, true);
       });
 
+      socket.on("room:leave", ({ roomId, userId }) => {
+        const normalizedRoomId = normalizeRoomId(roomId);
+        const actorId = this.resolveSocketUserId(socket.id, userId);
+        if (!normalizedRoomId || !actorId) {
+          socket.emit("room:error", { message: "身份校验失败" });
+          return;
+        }
+
+        const room = this.rooms.get(normalizedRoomId);
+        if (!room) {
+          socket.emit("room:error", { message: "room not found" });
+          return;
+        }
+
+        if (!room.players.some((player) => player.userId === actorId)) {
+          socket.emit("room:error", { message: "你不在该房间中" });
+          return;
+        }
+
+        this.removePlayerFromRoom(normalizedRoomId, actorId);
+        socket.leave(normalizedRoomId);
+        socket.emit("room:left", { roomId: normalizedRoomId });
+      });
 
       socket.on("match:join", ({ roomId, sessionId, userId }) => {
         const normalizedRoomId = normalizeRoomId(roomId);
@@ -290,35 +317,50 @@ export class RoomGateway {
       return;
     }
 
-    this.userRoomMap.delete(userId);
-
-    for (const [roomId, room] of [...this.rooms.entries()]) {
-      const existedInRoom = room.players.some((player) => player.userId === userId);
-      if (!existedInRoom) {
-        continue;
-      }
-
-      room.players = room.players.filter((player) => player.userId !== userId);
-
-      if (room.players.length === 0) {
-        this.rooms.delete(roomId);
-        this.roomSessionMap.delete(roomId);
-        continue;
-      }
-
-
-      if (room.hostId === userId) {
-        room.hostId = room.players[0].userId;
-      }
-
-      if (room.status === "playing" && room.players.length < 2) {
-        room.status = "idle";
-        room.players = room.players.map((player) => ({ ...player, ready: false }));
-        this.roomSessionMap.delete(roomId);
-      }
-
-      this.io.to(roomId).emit("room:update", room);
+    const mappedRoomId = this.userRoomMap.get(userId);
+    if (mappedRoomId) {
+      this.removePlayerFromRoom(mappedRoomId, userId);
+      return;
     }
+
+    for (const roomId of this.rooms.keys()) {
+      if (this.removePlayerFromRoom(roomId, userId)) {
+        return;
+      }
+    }
+  }
+
+
+  private removePlayerFromRoom(roomId: string, userId: string): boolean {
+    const room = this.rooms.get(roomId);
+    if (!room || !room.players.some((player) => player.userId === userId)) {
+      return false;
+    }
+
+    room.players = room.players.filter((player) => player.userId !== userId);
+
+    if (this.userRoomMap.get(userId) === roomId) {
+      this.userRoomMap.delete(userId);
+    }
+
+    if (room.players.length === 0) {
+      this.rooms.delete(roomId);
+      this.roomSessionMap.delete(roomId);
+      return true;
+    }
+
+    if (room.hostId === userId) {
+      room.hostId = room.players[0].userId;
+    }
+
+    if (room.status === "playing" && room.players.length < 2) {
+      room.status = "idle";
+      room.players = room.players.map((player) => ({ ...player, ready: false }));
+      this.roomSessionMap.delete(roomId);
+    }
+
+    this.io.to(roomId).emit("room:update", room);
+    return true;
   }
 
   private bindUserToRoom(userId: string, roomId: string): boolean {
@@ -329,6 +371,7 @@ export class RoomGateway {
     this.userRoomMap.set(userId, roomId);
     return true;
   }
+
 
   private resolveSocketUserId(socketId: string, claimedUserId: unknown): string | null {
     if (!isNonEmptyString(claimedUserId)) {

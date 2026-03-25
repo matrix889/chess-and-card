@@ -69,6 +69,15 @@ export function RoomPage(): React.JSX.Element {
     });
 
     socket.on("room:error", (payload: { message: string }) => setNotice(payload.message));
+    socket.on("room:left", (payload: { roomId: string }) => {
+      if (activeRoomId && payload.roomId !== activeRoomId) {
+        return;
+      }
+      setRoom(null);
+      setActiveRoomId(null);
+      setNotice(`已离开房间 #${payload.roomId}`);
+      void refreshRooms();
+    });
     socket.on("match:start", (payload: { roomId: string; sessionId: string; gameId: string; mode: "online" | "ai" | "local"; players: string[] }) => {
       navigate(
         `/session?roomId=${encodeURIComponent(payload.roomId)}&sessionId=${encodeURIComponent(payload.sessionId)}&gameId=${encodeURIComponent(payload.gameId)}&mode=${encodeURIComponent(payload.mode)}&players=${encodeURIComponent(payload.players.join(","))}`
@@ -80,6 +89,7 @@ export function RoomPage(): React.JSX.Element {
     return () => {
       socket.off("room:update");
       socket.off("room:error");
+      socket.off("room:left");
       socket.off("match:start");
     };
   }, [activeRoomId, navigate, selectedGame, selectedMode, session]);
@@ -138,6 +148,9 @@ export function RoomPage(): React.JSX.Element {
           </Button>
           <Button variant="outline" onClick={startMatch} disabled={!room || !isHost || roomActionsDisabled}>
             开始对局
+          </Button>
+          <Button variant="ghost" onClick={leaveRoom} disabled={!room}>
+            离开房间
           </Button>
         </div>
 
@@ -287,6 +300,16 @@ export function RoomPage(): React.JSX.Element {
     const socket = getSocketClient();
     socket.emit("room:start", { roomId: room.roomId, userId: currentSession.userId });
   }
+
+  function leaveRoom(): void {
+    const currentSession = session;
+    if (!room || !currentSession) {
+      return;
+    }
+    const socket = getSocketClient();
+    socket.emit("room:leave", { roomId: room.roomId, userId: currentSession.userId });
+  }
+
 
 }
 
