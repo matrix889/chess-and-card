@@ -57,6 +57,24 @@ export class MatchService {
     return { ...match, state: engine.getPublicView(match.state) };
   }
 
+  public applyTimeout(matchId: string): { match?: Match; error?: string; changed: boolean } {
+    const match = store.matches.get(matchId);
+    if (!match || match.status !== "playing") return { match, changed: false };
+    const engine = this.getEngine(match.gameId);
+    const deadline = Number(match.state.public.turnDeadlineAt ?? 0);
+    if (!engine.createTimeoutAction || !deadline || Date.now() < deadline) return { match, changed: false };
+    const action = engine.createTimeoutAction(match.state, match.state.currentPlayerId);
+    if (!action) return { match, changed: false };
+    const result = engine.apply(match.state, action);
+    if (result.error) return { match, error: result.error, changed: false };
+    match.state = result.state;
+    match.status = match.state.status;
+    if (match.status !== "playing" && !match.finishedAt) match.finishedAt = Date.now();
+    this.advanceBots(match);
+    this.recordIfFinished(match);
+    return { match, changed: true };
+  }
+
 
   private advanceBots(match: Match): void {
     const engine = this.getEngine(match.gameId);
@@ -90,5 +108,6 @@ export class MatchService {
 }
 
 export const matchService = new MatchService();
+
 
 

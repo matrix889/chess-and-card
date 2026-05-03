@@ -16,6 +16,8 @@ export interface GameEngine {
   getPlayerView(state: GameState, playerId: string): GameState;
   getPublicView(state: GameState): GameState;
   createBotAction?(state: GameState, playerId: string): GameAction | null;
+  createTimeoutAction?(state: GameState, playerId: string): GameAction | null;
 }
+
 
 

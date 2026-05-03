@@ -3,13 +3,14 @@ import { authService } from "../modules/auth/auth.service.js";
 import { roomService } from "../modules/room/room.service.js";
 import { matchService } from "../modules/match/match.service.js";
 import { store } from "../store/memory-store.js";
-import type { GameAction, GameId, Room } from "../domain/types.js";
+import type { GameAction, GameId, Match, Room } from "../domain/types.js";
 
 interface AuthedSocket extends Socket {
   userId?: string;
 }
 
 export function registerRealtime(io: Server): void {
+  startTimeoutLoop(io);
   io.use((socket: AuthedSocket, next) => {
     const token = socket.handshake.auth?.token as string | undefined;
     const user = authService.resolveToken(token);
@@ -112,6 +113,25 @@ export function registerRealtime(io: Server): void {
   });
 }
 
+
+function startTimeoutLoop(io: Server): void {
+  setInterval(() => {
+    for (const match of store.matches.values()) {
+      if (match.status !== "playing" || match.gameId !== "landlord") continue;
+      const result = matchService.applyTimeout(match.id);
+      if (!result.changed || !result.match) continue;
+      emitMatchForMatch(io, result.match);
+      const room = store.rooms.get(result.match.roomId);
+      if (room) emitRoom(io, room);
+    }
+  }, 1000);
+}
+
+function emitMatchForMatch(io: Server, match: Match): void {
+  for (const playerId of match.players) {
+    if (!playerId.startsWith("bot_")) io.to(playerId).emit("match:state", matchService.getView(match, playerId));
+  }
+}
 function emitRoom(io: Server, room: Room): void {
   for (const player of room.players) io.sockets.sockets.forEach((socket) => { if ((socket as AuthedSocket).userId === player.userId) socket.join(room.id); });
   io.to(room.id).emit("room:state", room);
@@ -120,9 +140,7 @@ function emitRoom(io: Server, room: Room): void {
 function emitMatch(io: Server, room: Room): void {
   const match = room.matchId ? store.matches.get(room.matchId) : undefined;
   if (!match) return;
-  for (const playerId of match.players) {
-    if (!playerId.startsWith("bot_")) io.to(playerId).emit("match:state", matchService.getView(match, playerId));
-  }
+  emitMatchForMatch(io, match)
 }
 
 function safe(reply: unknown, handler: () => unknown): void {
@@ -133,6 +151,9 @@ function safe(reply: unknown, handler: () => unknown): void {
     if (typeof reply === "function") reply({ ok: false, message: error instanceof Error ? error.message : "操作失败" });
   }
 }
+
+
+
 
 
 
