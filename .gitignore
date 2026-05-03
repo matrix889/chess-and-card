@@ -12,3 +12,8 @@ Thumbs.db
 .vscode/
 .idea/
 *.tsbuildinfo
+
+# SQLite local data
+backend/data/
+backend/*.sqlite
+backend/*.sqlite-*

@@ -29,10 +29,12 @@ export class RoomService {
     const game = getCatalogItem(room.gameId)!;
     if (existing) {
       existing.connected = true;
+      store.rooms.set(room.id, room);
       return room;
     }
     if (room.players.length >= game.maxPlayers) throw new Error("房间已满");
     room.players.push({ userId: user.id, nickname: user.nickname, ready: false, connected: true });
+    store.rooms.set(room.id, room);
     return room;
   }
 
@@ -45,6 +47,7 @@ export class RoomService {
       return undefined;
     }
     if (room.ownerId === userId) room.ownerId = room.players[0].userId;
+    store.rooms.set(room.id, room);
     return room;
   }
 
@@ -55,6 +58,7 @@ export class RoomService {
     const player = room.players.find((item) => item.userId === userId);
     if (!player) throw new Error("你不在房间中");
     player.ready = room.ownerId === userId ? true : ready;
+    store.rooms.set(room.id, room);
     return room;
   }
 
@@ -74,6 +78,7 @@ export class RoomService {
       connected: true,
       isBot: true
     });
+    store.rooms.set(room.id, room);
     return room;
   }
   public startRoom(roomId: string, userId: string): Room {
@@ -87,6 +92,7 @@ export class RoomService {
     const match = matchService.createMatch(room.id, room.gameId, room.players.map((player) => player.userId));
     room.status = "playing";
     room.matchId = match.id;
+    store.rooms.set(room.id, room);
     return room;
   }
 
@@ -103,6 +109,7 @@ export class RoomService {
     room.status = "playing";
     room.matchId = match.id;
     room.players = room.players.map((player) => ({ ...player, ready: player.userId === room.ownerId }));
+    store.rooms.set(room.id, room);
     return room;
   }
   public markConnected(userId: string, connected: boolean): Room[] {
@@ -111,6 +118,7 @@ export class RoomService {
       const player = room.players.find((item) => item.userId === userId);
       if (player) {
         player.connected = connected;
+        store.rooms.set(room.id, room);
         changed.push(room);
       }
     }
@@ -119,6 +127,7 @@ export class RoomService {
 }
 
 export const roomService = new RoomService();
+
 
 
 

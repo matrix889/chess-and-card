@@ -42,6 +42,7 @@ export class MatchService {
     match.state = result.state;
     match.status = result.state.status;
     if (match.status !== "playing" && !match.finishedAt) match.finishedAt = Date.now();
+    store.matches.set(match.id, match);
     this.scheduleBotIfNeeded(match);
     this.recordIfFinished(match);
     return { match };
@@ -70,6 +71,7 @@ export class MatchService {
     match.state = result.state;
     match.status = match.state.status;
     if (match.status !== "playing" && !match.finishedAt) match.finishedAt = Date.now();
+    store.matches.set(match.id, match);
     this.scheduleBotIfNeeded(match);
     this.recordIfFinished(match);
     return { match, changed: true };
@@ -95,6 +97,7 @@ export class MatchService {
     match.state = result.state;
     match.status = match.state.status;
     if (match.status !== "playing" && !match.finishedAt) match.finishedAt = Date.now();
+    store.matches.set(match.id, match);
     this.scheduleBotIfNeeded(match);
     this.recordIfFinished(match);
     return { match, changed: true };
@@ -110,6 +113,7 @@ export class MatchService {
   private recordIfFinished(match: Match): void {
     if (match.recorded || match.status === "playing") return;
     match.recorded = true;
+    store.matches.set(match.id, match);
     store.addMatchRecord({
       id: match.id,
       gameId: match.gameId,
@@ -123,6 +127,7 @@ export class MatchService {
 }
 
 export const matchService = new MatchService();
+
 
 
 
