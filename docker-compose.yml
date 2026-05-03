@@ -1,0 +1,29 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    container_name: chess-and-card-backend
+    environment:
+      PORT: 4100
+      DATABASE_URL: file:/app/data/app.sqlite
+    volumes:
+      - backend-data:/app/data
+    ports:
+      - "4100:4100"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: http://localhost:4100
+        VITE_SOCKET_URL: http://localhost:4100
+    container_name: chess-and-card-frontend
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+    restart: unless-stopped
+
+volumes:
+  backend-data:
