@@ -1,18 +1,18 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Trophy, Medal, Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { acceptFriend, getFriends, getLeaderboard, getPlayerStats, login, register, requestFriend } from "@/api/game-api";
+import { acceptFriend, createGuestSession, getFriends, getLeaderboard, getPlayerStats, login, register, requestFriend } from "@/api/game-api";
 
-import { clearStoredSession, getStoredSession, setStoredSession } from "@/lib/session";
+import { clearStoredSession, getStoredGuestId, getStoredSession, setStoredSession } from "@/lib/session";
 import type { FriendRelation, LeaderboardItem, PlayerStats, UserSession } from "@/types/network";
 
 export function ProfilePage(): React.JSX.Element {
   const [nickname, setNickname] = useState("");
   const [password, setPassword] = useState("");
-  const [message, setMessage] = useState("请登录以启用好友/房间体系");
+  const [message, setMessage] = useState("可登录或使用游客身份进入斗地主");
   const [session, setSession] = useState<UserSession | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardItem[]>([]);
   const [friends, setFriends] = useState<FriendRelation[]>([]);
@@ -40,11 +40,11 @@ export function ProfilePage(): React.JSX.Element {
           </div>
           <div>
             <h2 className="text-2xl font-bold text-white">{session?.nickname ?? "未登录玩家"}</h2>
-            <p className="text-sm text-slate-300">{session ? `用户ID：${session.userId}` : "登录后可进入好友房、查看个人战绩"}</p>
+            <p className="text-sm text-slate-300">{session ? `用户ID：${session.userId}` : "游客也可玩，登录后可使用好友关系"}</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Badge className="border-indigo-300/40 bg-indigo-500/10 text-indigo-100">登录体系：已接入</Badge>
+          <Badge className="border-indigo-300/40 bg-indigo-500/10 text-indigo-100">登录/游客：已接入</Badge>
           <Badge className="border-cyan-300/40 bg-cyan-500/10 text-cyan-100">好友房：已接入</Badge>
           <Badge className="border-amber-300/40 bg-amber-500/10 text-amber-100">实时模式：房间 + 对局</Badge>
         </div>
@@ -64,6 +64,7 @@ export function ProfilePage(): React.JSX.Element {
           <Button variant="outline" onClick={() => void handleLogin()}>
             登录
           </Button>
+          <Button variant="outline" onClick={() => void handleGuest()}>游客进入</Button>
           <Button variant="ghost" onClick={handleLogout}>
             退出
           </Button>
@@ -212,6 +213,17 @@ export function ProfilePage(): React.JSX.Element {
     await refreshFriends(session.userId);
   }
 
+  async function handleGuest(): Promise<void> {
+    try {
+      const result = await createGuestSession(getStoredGuestId());
+      setStoredSession(result);
+      setSession(result);
+      setMessage("已以游客身份进入，可直接游玩斗地主");
+      await Promise.all([refreshMyStats(result.userId), refreshLeaderboard()]);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "游客身份创建失败");
+    }
+  }
   function handleLogout(): void {
     clearStoredSession();
     setSession(null);
@@ -221,4 +233,7 @@ export function ProfilePage(): React.JSX.Element {
     setMessage("已退出登录");
   }
 }
+
+
+
 

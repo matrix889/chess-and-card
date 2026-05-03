@@ -1,28 +1,48 @@
-export interface PlayerStats {
+﻿export interface PlayerStats {
   userId: string;
   wins: number;
   losses: number;
   score: number;
+  gameId?: string;
+}
+
+export interface MatchRecord {
+  sessionId: string;
+  gameId: string;
+  players: string[];
+  winnerId: string;
+  winnerTeam?: string;
+  multiplier?: number;
+  endedAt: number;
 }
 
 export class StatsService {
   private readonly stats = new Map<string, PlayerStats>();
+  private readonly records = new Map<string, MatchRecord>();
 
-  public recordResult(winnerId: string, loserId: string): void {
-    const winner = this.getPlayerStats(winnerId);
-    const loser = this.getPlayerStats(loserId);
+  public recordResult(record: MatchRecord): void {
+    if (this.records.has(record.sessionId)) return;
+    this.records.set(record.sessionId, record);
+    const winnerTeam = record.winnerTeam;
 
-    winner.wins += 1;
-    winner.score += 15;
-    loser.losses += 1;
-    loser.score -= 12;
-
-    this.stats.set(winnerId, winner);
-    this.stats.set(loserId, loser);
+    for (const playerId of record.players) {
+      const item = this.getPlayerStats(playerId);
+      const isWinner = winnerTeam === "farmers" ? playerId !== record.winnerId : playerId === record.winnerId;
+      if (isWinner) {
+        item.wins += 1;
+        item.score += 15 * (record.multiplier ?? 1);
+      } else {
+        item.losses += 1;
+        item.score -= 12 * (record.multiplier ?? 1);
+      }
+      this.stats.set(playerId, item);
+    }
   }
 
-  public leaderboard(): PlayerStats[] {
-    return [...this.stats.values()].sort((a, b) => b.score - a.score);
+  public leaderboard(type?: "registered" | "guest"): PlayerStats[] {
+    return [...this.stats.values()]
+      .filter((item) => (type === "registered" ? item.userId.startsWith("u_") : type === "guest" ? item.userId.startsWith("g_") : true))
+      .sort((a, b) => b.score - a.score);
   }
 
   public getPlayerStats(userId: string): PlayerStats {

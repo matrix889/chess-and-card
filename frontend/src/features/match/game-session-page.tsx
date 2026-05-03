@@ -1,297 +1,157 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-
+﻿import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { applyMatchAction, createMatch, getMatch } from "@/api/game-api";
-
-import { HttpError } from "@/lib/http-client";
 import { getStoredSession } from "@/lib/session";
 import { getSocketClient } from "@/socket/client";
-import type { MatchSession } from "@/types/network";
-
+import type { CardView, MatchSession } from "@/types/network";
 
 export function GameSessionPage(): React.JSX.Element {
-  const navigate = useNavigate();
   const [params] = useSearchParams();
-
-  const roomId = params.get("roomId") ?? "DEMO";
-  const gameId = params.get("gameId") ?? "gomoku";
-  const selectedMode = (params.get("mode") as "online" | "ai" | "local" | null) ?? "online";
+  const roomId = params.get("roomId") ?? "solo";
   const sessionId = params.get("sessionId");
-  const playersParam = params.get("players");
-
-
+  const gameId = params.get("gameId") ?? "landlord";
+  const mode = (params.get("mode") as "online" | "ai" | "local" | null) ?? "online";
+  const playerIds = (params.get("players") ?? getStoredSession()?.userId ?? "guest").split(",").filter(Boolean);
+  const currentUser = getStoredSession();
+  const currentUserId = currentUser?.userId ?? playerIds[0];
   const [session, setSession] = useState<MatchSession | null>(null);
-  const [feed, setFeed] = useState<string[]>([]);
-  const [sessionError, setSessionError] = useState<string | null>(null);
-  const currentUserId = getStoredSession()?.userId ?? null;
-
-
-  const players = useMemo(() => {
-    const fromQuery = (playersParam ?? "")
-      .split(",")
-      .map((item) => item.trim())
-      .filter(Boolean);
-
-    const uniquePlayers = [...new Set(fromQuery)];
-    if (uniquePlayers.length >= 2) {
-      return uniquePlayers.slice(0, 2);
-    }
-
-    const fallbackUserId = getStoredSession()?.userId ?? "p1";
-    if (uniquePlayers.length === 1 && uniquePlayers[0] !== fallbackUserId) {
-      return [uniquePlayers[0], fallbackUserId];
-    }
-
-    if (uniquePlayers.length === 1) {
-      return [uniquePlayers[0], "p2"];
-    }
-
-    return [fallbackUserId, "p2"];
-  }, [playersParam]);
-
-  const boardSize = gameId === "draughts" ? 8 : 15;
-  const actionType = gameId === "draughts" ? "place-piece" : "place-stone";
+  const [selectedCards, setSelectedCards] = useState<string[]>([]);
+  const [feed, setFeed] = useState<string[]>(["正在进入对局..."]);
 
   useEffect(() => {
-    void loadSessionOrCreate(`房间 ${roomId} 对局开始`);
-  }, [gameId, roomId, selectedMode, sessionId, players]);
-
-  useEffect(() => {
-    if (!sessionId) {
-      return;
-    }
-
     const socket = getSocketClient();
-
-    const joinMatch = (): void => {
-      socket.emit("match:join", { roomId, sessionId, userId: currentUserId });
-    };
-
-
-    joinMatch();
-
-    socket.on("connect", joinMatch);
-    socket.on("match:start", (payload: { roomId: string; sessionId: string; gameId: string; mode: "online" | "ai" | "local"; players: string[] }) => {
-      if (payload.roomId !== roomId) {
-        return;
-      }
-      navigate(
-        `/session?roomId=${encodeURIComponent(payload.roomId)}&sessionId=${encodeURIComponent(payload.sessionId)}&gameId=${encodeURIComponent(payload.gameId)}&mode=${encodeURIComponent(payload.mode)}&players=${encodeURIComponent(payload.players.join(","))}`
-      );
+    socket.on("match:view", (payload: { session: MatchSession }) => setSession(payload.session));
+    socket.on("match:update", (payload: { playerId?: string; session: MatchSession }) => {
+      if (!payload.playerId || payload.playerId === currentUserId) setSession(payload.session);
     });
-    socket.on("match:update", (payload: { roomId: string; session: MatchSession }) => {
-
-      if (payload.roomId !== roomId || payload.session.sessionId !== sessionId) {
-        return;
-      }
-      setSession(payload.session);
-      setFeed((prev) => [`已同步到第 ${payload.session.state.turn} 回合`, ...prev].slice(0, 20));
-    });
-    socket.on("room:error", (payload: { message: string }) => {
-      setFeed((prev) => [`系统提示：${payload.message}`, ...prev].slice(0, 20));
-    });
-
+    socket.on("match:error", (payload: { message: string }) => setFeed((prev) => [payload.message, ...prev].slice(0, 8)));
+    void loadSession();
     return () => {
-      socket.off("connect", joinMatch);
-      socket.off("match:start");
+      socket.off("match:view");
       socket.off("match:update");
-      socket.off("room:error");
-
+      socket.off("match:error");
     };
-  }, [currentUserId, navigate, roomId, sessionId]);
+  }, [sessionId, currentUserId]);
 
+  const publicState = session?.state.public;
+  const hand = useMemo(() => session?.state.private?.[currentUserId]?.hand ?? [], [session, currentUserId]);
+  const isMyTurn = session?.state.currentPlayerId === currentUserId;
+  const isLandlord = publicState?.landlordId === currentUserId;
 
-
-
-  const winner = session?.state.winnerId;
-
-  const turn = session?.state.turn ?? 0;
-
-  const statusLabel = useMemo(() => {
-    if (!session) {
-      return "正在创建会话";
-    }
-    if (winner) {
-      return `胜者：${winner}`;
-    }
-    return `当前回合 ${turn} · 行棋方 ${session.state.currentPlayerId}`;
-  }, [session, turn, winner]);
-
-  const firstPlayer = session?.players[0];
-  const secondPlayer = session?.players[1];
-  const isParticipant = !!(currentUserId && session?.players.includes(currentUserId));
-  const canAct = !!session && !winner && isParticipant && session.state.currentPlayerId === currentUserId;
-  const canRequestRematch = !!winner && isParticipant && !!sessionId;
-  const roleLabel = isParticipant ? "参赛玩家" : "观战模式";
-
-
+  if (gameId !== "landlord") {
+    return <section className="text-sm text-slate-200">当前优化主线为斗地主，请从大厅进入斗地主。</section>;
+  }
 
   return (
-    <section className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-      <Card className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-bold text-white">对局中：{gameId}</h2>
-          <div className="flex items-center gap-2">
-            <Badge>{roleLabel}</Badge>
-
-            <Badge>{statusLabel}</Badge>
+    <section className="grid gap-4 xl:grid-cols-[1fr_320px]">
+      <Card className="flex min-h-[620px] flex-col gap-4 bg-gradient-to-br from-emerald-950/80 via-slate-950/80 to-amber-950/70">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-bold text-white">欢乐斗地主</h2>
+            <p className="text-sm text-slate-300">房间 #{roomId} · 阶段 {phaseLabel(publicState?.phase)} · 当前 {session?.state.currentPlayerId ?? "-"}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Badge>倍数 x{publicState?.multiplier ?? 1}</Badge>
+            <Badge>{isLandlord ? "地主" : "农民/待定"}</Badge>
+            <Badge>{isMyTurn ? "轮到你" : "等待对手"}</Badge>
           </div>
         </div>
 
-        <div
-          className="grid aspect-square max-w-3xl gap-1 rounded-2xl border border-white/20 bg-[#1b2a44]/70 p-4"
-          style={{ gridTemplateColumns: `repeat(${boardSize}, minmax(0, 1fr))` }}
-        >
-          {Array.from({ length: boardSize * boardSize }, (_, index) => {
-            const position = String(index);
-            const piece = session?.state.board[position];
-            return (
-              <button
-                key={index}
-                className="h-5 w-5 cursor-pointer rounded-full border border-white/10 bg-white/5 transition hover:bg-cyan-400/35"
-                aria-label={`grid-${index}`}
-                onClick={() => void placeStone(position)}
-                disabled={!canAct || !!piece}
-
-              >
-                {piece === firstPlayer ? "●" : piece === secondPlayer ? "○" : ""}
-              </button>
-            );
-          })}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={resetDemoSession}>
-            新开一局
-          </Button>
-          <Button variant="ghost" onClick={requestRematch} disabled={!canRequestRematch}>
-            再来一局
-          </Button>
-        </div>
-
-        <p className="text-xs text-slate-300">
-          {isParticipant ? (canAct ? "当前轮到你落子" : "等待对手回合") : "你当前为观战模式，仅可查看对局"}
-        </p>
-        {sessionError ? <p className="text-xs text-amber-300">{sessionError}</p> : null}
-        {sessionError ? (
-          <Button variant="ghost" onClick={() => navigate("/lobby")}>
-            返回大厅
-          </Button>
-        ) : null}
-
-
-      </Card>
-      <Card className="flex flex-col gap-3">
-        <h3 className="text-lg font-semibold text-white">实时事件</h3>
-        <div className="flex max-h-80 flex-col gap-2 overflow-auto pr-1">
-          {feed.map((item, index) => (
-            <p key={`${item}-${index}`} className="rounded-lg border border-white/10 bg-white/5 p-2 text-sm text-slate-200">
-              {item}
-            </p>
+        <div className="grid gap-3 md:grid-cols-3">
+          {(session?.players ?? playerIds).map((playerId) => (
+            <div key={playerId} className="rounded-2xl border border-white/10 bg-black/20 p-3 text-sm text-slate-100">
+              <p className="font-semibold">{playerId}{publicState?.landlordId === playerId ? " · 地主" : ""}</p>
+              <p>剩余 {publicState?.handCounts?.[playerId] ?? "-"} 张</p>
+            </div>
           ))}
         </div>
+
+        <div className="rounded-3xl border border-amber-300/20 bg-amber-950/20 p-5 text-center">
+          <p className="text-sm text-slate-300">上轮出牌</p>
+          {publicState?.lastPlay ? (
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              {publicState.lastPlay.cards.map((card) => <PlayingCard key={card.id} card={card} compact />)}
+            </div>
+          ) : <p className="mt-3 text-slate-400">暂无，需要首家出牌</p>}
+          <p className="mt-3 text-xs text-slate-400">底牌：{publicState?.landlordId ? publicState.bottomCards?.map(cardName).join(" ") : "地主确定后公开"}</p>
+        </div>
+
+        <div className="mt-auto">
+          <p className="mb-3 text-sm text-slate-300">我的手牌（{hand.length}）</p>
+          <div className="flex flex-wrap gap-2">
+            {hand.map((card) => (
+              <button key={card.id} onClick={() => toggleCard(card.id)} className={selectedCards.includes(card.id) ? "-translate-y-3" : ""}>
+                <PlayingCard card={card} />
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {publicState?.phase === "bidding" && <><Button onClick={() => sendAction("bid", { bid: 1 })} disabled={!isMyTurn}>叫地主</Button><Button variant="outline" onClick={() => sendAction("bid", { bid: 0 })} disabled={!isMyTurn}>不叫</Button></>}
+          {publicState?.phase === "rob" && <><Button onClick={() => sendAction("rob", { rob: true })} disabled={!isMyTurn}>抢地主</Button><Button variant="outline" onClick={() => sendAction("rob", { rob: false })} disabled={!isMyTurn}>不抢</Button></>}
+          {publicState?.phase === "doubling" && <><Button onClick={() => sendAction("double", { double: true })} disabled={!isMyTurn}>加倍</Button><Button variant="outline" onClick={() => sendAction("double", { double: false })} disabled={!isMyTurn}>不加倍</Button></>}
+          {publicState?.phase === "playing" && <><Button onClick={() => sendAction("play-cards", { cardIds: selectedCards })} disabled={!isMyTurn || selectedCards.length === 0}>出牌</Button><Button variant="outline" onClick={() => sendAction("pass")} disabled={!isMyTurn}>过牌</Button></>}
+        </div>
+      </Card>
+
+      <Card className="flex flex-col gap-3">
+        <h3 className="font-semibold text-white">对局动态</h3>
+        {feed.map((item, index) => <p key={`${item}-${index}`} className="rounded-xl bg-white/5 p-2 text-sm text-slate-200">{item}</p>)}
+        {session?.state.status === "finished" && <Badge className="border-amber-300/40 bg-amber-500/10">胜方：{publicState?.winnerTeam === "landlord" ? "地主" : "农民"}</Badge>}
       </Card>
     </section>
   );
 
-  async function placeStone(position: string): Promise<void> {
-    if (!session || session.state.winnerId || !currentUserId) {
-      return;
-    }
-
-    if (!isParticipant || session.state.currentPlayerId !== currentUserId) {
-      return;
-    }
-
-    const actorId = currentUserId;
-
-    if (sessionId) {
-      const socket = getSocketClient();
-      socket.emit("match:action", {
-        roomId,
-        sessionId,
-        action: {
-          playerId: actorId,
-          type: actionType,
-          payload: { position }
-        }
-      });
-      return;
-    }
-
+  async function loadSession(): Promise<void> {
     try {
-      const next = await applyMatchAction(session.sessionId, {
-        playerId: actorId,
-        type: actionType,
-        payload: { position }
-      });
-
-      setSession(next);
-      setFeed((prev) => [`第 ${next.state.turn} 回合：${actorId} 落子 ${position}`, ...prev].slice(0, 20));
-    } catch (error) {
-      const errMessage = error instanceof Error ? error.message : "落子失败";
-      setFeed((prev) => [`系统提示：${errMessage}`, ...prev].slice(0, 20));
-    }
-  }
-
-
-  function requestRematch(): void {
-    if (!sessionId || !currentUserId || !winner) {
-      return;
-    }
-
-    const socket = getSocketClient();
-    socket.emit("room:rematch", { roomId, userId: currentUserId });
-    setFeed((prev) => ["已请求再来一局，等待房主发起", ...prev].slice(0, 20));
-  }
-
-  async function resetDemoSession(): Promise<void> {
-    await createNewSession(`房间 ${roomId} 重开对局`);
-  }
-
-
-  async function loadSessionOrCreate(message: string): Promise<void> {
-    setSessionError(null);
-
-    if (sessionId) {
-      try {
-        const existing = await getMatch(sessionId);
+      if (sessionId) {
+        const existing = await getMatch(sessionId, currentUserId);
         setSession(existing);
-        setFeed([`${message}（已连接服务端会话）`]);
-        return;
+        getSocketClient().emit("match:join", { roomId, sessionId, userId: currentUserId });
+        setFeed(["已连接服务端对局"]);
+      } else {
+        const created = await createMatch({ roomId, gameId, players: playerIds, mode });
+        setSession(created);
+        setFeed(["已创建人机对局"]);
+      }
+    } catch (error) {
+      setFeed([error instanceof Error ? error.message : "加载对局失败"]);
+    }
+  }
+
+  function toggleCard(cardId: string): void {
+    setSelectedCards((prev) => prev.includes(cardId) ? prev.filter((id) => id !== cardId) : [...prev, cardId]);
+  }
+
+  async function sendAction(type: string, payload?: Record<string, unknown>): Promise<void> {
+    if (!session) return;
+    setSelectedCards([]);
+    if (sessionId) {
+      getSocketClient().emit("match:action", { roomId, sessionId: session.sessionId, action: { playerId: currentUserId, type, payload } });
+    } else {
+      try {
+        const next = await applyMatchAction(session.sessionId, { playerId: currentUserId, type, payload });
+        setSession(next);
       } catch (error) {
-        const fallbackMessage = error instanceof Error ? error.message : "会话恢复失败";
-        setFeed((prev) => [`系统提示：${fallbackMessage}，正在尝试重建会话`, ...prev].slice(0, 20));
+        setFeed((prev) => [error instanceof Error ? error.message : "动作失败", ...prev].slice(0, 8));
       }
     }
-
-    await createNewSession(message);
-  }
-
-  async function createNewSession(message: string): Promise<void> {
-    try {
-      const result = await createMatch({ roomId, gameId, players, mode: selectedMode });
-      setSession(result);
-      setSessionError(null);
-      setFeed([message]);
-    } catch (error) {
-      const errMessage = resolveSessionErrorMessage(error);
-      setSession(null);
-      setSessionError(errMessage);
-      setFeed((prev) => [`系统提示：${errMessage}`, ...prev].slice(0, 20));
-    }
   }
 }
 
-function resolveSessionErrorMessage(error: unknown): string {
-  if (error instanceof HttpError && error.status === 403) {
-    return "当前游戏或模式暂不可开局，请返回大厅选择可用条目";
-  }
-  return error instanceof Error ? error.message : "创建对局失败";
+function PlayingCard({ card, compact = false }: { card: CardView; compact?: boolean }): React.JSX.Element {
+  const red = card.suit === "H" || card.suit === "D";
+  return <div className={`${compact ? "h-16 w-11" : "h-24 w-16"} rounded-xl border border-white/30 bg-slate-50 p-2 text-left font-bold shadow-lg ${red ? "text-rose-600" : "text-slate-900"}`}>{card.rank}<span className="block text-xs">{card.suit}</span></div>;
 }
 
+function cardName(card: CardView): string {
+  return `${card.rank}${card.suit}`;
+}
 
-
-
+function phaseLabel(phase?: string): string {
+  return { bidding: "叫地主", rob: "抢地主", doubling: "明牌/加倍", playing: "出牌", finished: "结束" }[phase ?? ""] ?? "准备";
+}
