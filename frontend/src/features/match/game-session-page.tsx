@@ -138,31 +138,31 @@ function LandlordTable({ match, message, setMessage }: { match: Match; message: 
   }
 
   return (
-    <section className="grid gap-6 xl:grid-cols-[1fr_320px]">
-      <Card className="relative min-h-[680px] overflow-hidden border-emerald-200/20 bg-[radial-gradient(circle_at_center,rgba(16,185,129,.28),transparent_34%),linear-gradient(145deg,#123d2a,#071a16_58%,#2a1607)] p-4 shadow-2xl shadow-black/40">
-        <div className="absolute inset-x-10 top-16 h-64 rounded-[50%] border border-emerald-100/10 bg-emerald-400/10 blur-sm" />
-        <div className="relative grid min-h-[620px] grid-rows-[150px_1fr_190px] gap-3">
-          <div className="grid grid-cols-[1fr_220px_1fr] items-start gap-3">
+    <section className="grid min-w-0 gap-4">
+      <Card className="relative min-w-0 overflow-hidden border-emerald-200/20 bg-[radial-gradient(circle_at_center,rgba(16,185,129,.28),transparent_34%),linear-gradient(145deg,#123d2a,#071a16_58%,#2a1607)] p-2 shadow-2xl shadow-black/40 sm:p-4">
+        <div className="absolute inset-x-4 top-20 h-56 sm:inset-x-10 sm:top-16 sm:h-64 rounded-[50%] border border-emerald-100/10 bg-emerald-400/10 blur-sm" />
+        <div className="relative grid min-w-0 min-h-[calc(100svh-8rem)] grid-rows-[auto_minmax(180px,1fr)_auto] gap-3">
+          <div className="grid min-w-0 grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(150px,190px)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(170px,220px)_minmax(0,1fr)]">
             <OpponentSeat playerId={players.left} match={match} handCount={handCounts?.[players.left] ?? 0} lastPlay={lastPlays[players.left]} active={currentPlayerId === players.left} secondsLeft={secondsLeft} progress={progress} align="left" />
             <TableInfo phase={phase} match={match} bottomCards={bottomCards} secondsLeft={secondsLeft} progress={progress} />
             <OpponentSeat playerId={players.right} match={match} handCount={handCounts?.[players.right] ?? 0} lastPlay={lastPlays[players.right]} active={currentPlayerId === players.right} secondsLeft={secondsLeft} progress={progress} align="right" />
           </div>
 
-          <div className="relative grid place-items-center">
-            <div className="w-full max-w-2xl rounded-[2rem] border border-emerald-100/10 bg-black/18 p-5 text-center shadow-[inset_0_0_50px_rgba(16,185,129,.12)]">
-              <p className="text-xs uppercase tracking-[.4em] text-emerald-100/60">出牌区</p>
-              <div className="mt-5 grid gap-4 md:grid-cols-3">
-                {match.players.map((playerId) => <PlayedCards key={playerId} playerId={playerId} play={lastPlays[playerId]} />)}
+          <div className="relative grid min-w-0 place-items-center">
+            <div className="w-full min-w-0 max-w-2xl rounded-[1.5rem] sm:rounded-[2rem] border border-emerald-100/10 bg-black/18 p-3 text-center sm:p-5 shadow-[inset_0_0_50px_rgba(16,185,129,.12)]">
+              <p className="text-xs uppercase tracking-[.4em] text-emerald-100/60">{tablePrompt(phase)}</p>
+              <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-3 sm:gap-4">
+                {phase === "playing" ? match.players.map((playerId) => <PlayedCards key={playerId} playerId={playerId} play={lastPlays[playerId]} />) : <PhaseDecisionPanel phase={phase} match={match} />}
               </div>
             </div>
           </div>
 
-          <div className="rounded-[2rem] border border-white/10 bg-slate-950/35 p-3 shadow-2xl shadow-black/30">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-[2rem] border border-white/10 bg-slate-950/35 p-2 shadow-2xl shadow-black/30 sm:p-4">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 sm:mb-3 sm:gap-3">
               <PlayerBadge playerId={players.me} match={match} handCount={hand.length} active={currentPlayerId === players.me} secondsLeft={secondsLeft} progress={progress} />
               <ActionPanel phase={phase} myTurn={myTurn} selectedCount={selected.length} onAction={action} onPlay={play} />
             </div>
-            <div className="flex min-h-28 items-end overflow-x-auto pb-3 pt-4">
+            <div className="flex min-h-44 max-w-full items-end overflow-x-auto overflow-y-visible overscroll-x-contain px-8 pb-9 pt-12 sm:min-h-48 sm:px-10 sm:pb-10 sm:pt-14">
               {hand.map((card, index) => {
                 const active = selected.includes(card.id);
                 return <PokerCard key={card.id} card={card} active={active} index={index} onClick={() => setSelected((prev) => active ? prev.filter((id) => id !== card.id) : [...prev, card.id])} />;
@@ -190,9 +190,9 @@ function TableInfo({ phase, match, bottomCards, secondsLeft, progress }: { phase
 
 function OpponentSeat({ playerId, match, handCount, lastPlay, active, secondsLeft, progress, align }: { playerId: string; match: Match; handCount: number; lastPlay?: { type: "cards" | "pass"; cards?: CardItem[] }; active: boolean; secondsLeft: number; progress: number; align: "left" | "right" }): React.JSX.Element {
   return (
-    <div className={`flex ${align === "right" ? "flex-row-reverse text-right" : "text-left"} items-start gap-3`}>
+    <div className={`flex min-w-0 ${align === "right" ? "md:flex-row-reverse md:text-right" : "md:text-left"} items-start gap-2 text-left sm:gap-3`}>
       <PlayerBadge playerId={playerId} match={match} handCount={handCount} active={active} secondsLeft={secondsLeft} progress={progress} />
-      <div className="mt-8 min-w-28"><PlayedCards playerId={playerId} play={lastPlay} compact /></div>
+      <div className="mt-4 min-w-0 flex-1 md:mt-8 md:min-w-28"><PlayedCards playerId={playerId} play={lastPlay} compact /></div>
     </div>
   );
 }
@@ -200,10 +200,10 @@ function OpponentSeat({ playerId, match, handCount, lastPlay, active, secondsLef
 function PlayerBadge({ playerId, match, handCount, active, secondsLeft, progress }: { playerId: string; match: Match; handCount: number; active: boolean; secondsLeft: number; progress: number }): React.JSX.Element {
   const isLandlord = match.state.public.landlordId === playerId;
   return (
-    <div className={`relative rounded-3xl border p-3 ${active ? "border-amber-200 bg-amber-300/15 shadow-[0_0_24px_rgba(251,191,36,.35)]" : "border-white/10 bg-black/35"}`}>
-      <div className="grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-amber-200 to-orange-500 text-xl font-black text-slate-950">{playerId.startsWith("bot_") ? "AI" : shortId(playerId).slice(-2)}</div>
-      <p className="mt-2 max-w-20 truncate text-sm font-bold">{playerId.startsWith("bot_") ? "机器人" : shortId(playerId)}</p>
-      <p className="text-xs text-slate-300">{isLandlord ? "地主" : "农民"} · {handCount}张</p>
+    <div className={`relative rounded-2xl border p-2 sm:rounded-3xl sm:p-3 ${active ? "border-amber-200 bg-amber-300/15 shadow-[0_0_24px_rgba(251,191,36,.35)]" : "border-white/10 bg-black/35"}`}>
+      <div className="grid h-11 w-11 sm:h-14 sm:w-14 place-items-center rounded-2xl bg-gradient-to-br from-amber-200 to-orange-500 text-lg font-black sm:text-xl text-slate-950">{playerId.startsWith("bot_") ? "AI" : shortId(playerId).slice(-2)}</div>
+      <p className="mt-2 max-w-16 truncate sm:max-w-20 text-xs sm:text-sm font-bold">{playerId.startsWith("bot_") ? "机器人" : shortId(playerId)}</p>
+      <p className="text-[11px] text-slate-300 sm:text-xs">{isLandlord ? "地主" : "农民"} · {handCount}张</p>
       {active ? <div className="absolute -right-2 -top-2"><Countdown secondsLeft={secondsLeft} progress={progress} small /></div> : null}
     </div>
   );
@@ -211,37 +211,60 @@ function PlayerBadge({ playerId, match, handCount, active, secondsLeft, progress
 
 function Countdown({ secondsLeft, progress, small = false }: { secondsLeft: number; progress: number; small?: boolean }): React.JSX.Element {
   const size = small ? 40 : 58;
-  return <div className="relative grid place-items-center rounded-full bg-slate-950 text-amber-100 ring-2 ring-amber-200/40" style={{ width: size, height: size }}><div className="absolute inset-1 rounded-full" style={{ background: `conic-gradient(#fbbf24 ${progress * 360}deg, rgba(255,255,255,.12) 0deg)` }} /><div className="relative grid h-[78%] w-[78%] place-items-center rounded-full bg-slate-950 text-sm font-black">{secondsLeft}</div></div>;
+  return <div className="relative grid min-w-0 place-items-center rounded-full bg-slate-950 text-amber-100 ring-2 ring-amber-200/40" style={{ width: size, height: size }}><div className="absolute inset-1 rounded-full" style={{ background: `conic-gradient(#fbbf24 ${progress * 360}deg, rgba(255,255,255,.12) 0deg)` }} /><div className="relative grid h-[78%] w-[78%] place-items-center rounded-full bg-slate-950 text-sm font-black">{secondsLeft}</div></div>;
 }
 
 function ActionPanel({ phase, myTurn, selectedCount, onAction, onPlay }: { phase: string; myTurn: boolean; selectedCount: number; onAction: (type: string, payload?: Record<string, unknown>) => void; onPlay: () => void }): React.JSX.Element {
-  if (!myTurn) return <p className="rounded-full bg-white/10 px-4 py-2 text-sm text-slate-300">等待其他玩家行动</p>;
-  if (phase === "calling") return <div className="flex gap-2"><Button onClick={() => onAction("call_landlord", { call: true })}>叫地主</Button><Button variant="outline" onClick={() => onAction("call_landlord", { call: false })}>不叫</Button></div>;
-  if (phase === "robbing") return <div className="flex gap-2"><Button onClick={() => onAction("rob_landlord", { rob: true })}>抢地主</Button><Button variant="outline" onClick={() => onAction("rob_landlord", { rob: false })}>不抢</Button></div>;
-  if (phase === "reveal") return <div className="flex gap-2"><Button onClick={() => onAction("reveal", { reveal: true })}>明牌 x2</Button><Button variant="outline" onClick={() => onAction("reveal", { reveal: false })}>不明牌</Button></div>;
-  if (phase === "doubling") return <div className="flex gap-2"><Button onClick={() => onAction("double", { double: true })}>加倍</Button><Button variant="outline" onClick={() => onAction("double", { double: false })}>不加倍</Button></div>;
-  return <div className="flex gap-2"><Button disabled={selectedCount === 0} onClick={onPlay}>出牌</Button><Button variant="outline" onClick={() => onAction("pass")}>不出</Button></div>;
+  if (!myTurn) return <p className="rounded-full bg-white/10 px-3 py-2 text-xs text-slate-300 sm:px-4 sm:text-sm">等待其他玩家行动</p>;
+  if (phase === "calling") return <div className="flex flex-wrap gap-2"><Button onClick={() => onAction("call_landlord", { call: true })}>叫地主</Button><Button variant="outline" onClick={() => onAction("call_landlord", { call: false })}>不叫</Button></div>;
+  if (phase === "robbing") return <div className="flex flex-wrap gap-2"><Button onClick={() => onAction("rob_landlord", { rob: true })}>抢地主</Button><Button variant="outline" onClick={() => onAction("rob_landlord", { rob: false })}>不抢</Button></div>;
+  if (phase === "reveal") return <div className="flex flex-wrap gap-2"><Button onClick={() => onAction("reveal", { reveal: true })}>明牌 x2</Button><Button variant="outline" onClick={() => onAction("reveal", { reveal: false })}>不明牌</Button></div>;
+  if (phase === "doubling") return <div className="flex flex-wrap gap-2"><Button onClick={() => onAction("double", { double: true })}>加倍</Button><Button variant="outline" onClick={() => onAction("double", { double: false })}>不加倍</Button></div>;
+  return <div className="flex flex-wrap gap-2"><Button disabled={selectedCount === 0} onClick={onPlay}>出牌</Button><Button variant="outline" onClick={() => onAction("pass")}>不出</Button></div>;
 }
 
+function PhaseDecisionPanel({ phase, match }: { phase: string; match: Match }): React.JSX.Element {
+  const players = match.players;
+  const decisions = phase === "calling"
+    ? (match.state.public.callDecisions as Record<string, boolean> | undefined)
+    : phase === "robbing"
+      ? (match.state.public.robDecisions as Record<string, boolean> | undefined)
+      : phase === "doubling"
+        ? (match.state.public.doubleDecisions as Record<string, boolean> | undefined)
+        : {};
+  if (phase === "reveal") {
+    const landlordId = match.state.public.landlordId as string | undefined;
+    const revealedBy = (match.state.public.revealedBy as string[] | undefined) ?? [];
+    return <div className="sm:col-span-3 rounded-2xl bg-slate-950/40 p-4 text-slate-200">地主 {landlordId ? shortId(landlordId) : "待定"} 正在选择是否明牌{landlordId && revealedBy.includes(landlordId) ? "：已明牌" : ""}</div>;
+  }
+  return (
+    <div className="sm:col-span-3 grid gap-2 sm:grid-cols-3">
+      {players.map((playerId) => {
+        const value = decisions?.[playerId];
+        return <div key={playerId} className="rounded-2xl bg-slate-950/40 p-3 text-sm text-slate-200"><span className="font-bold">{shortId(playerId)}</span><p className="mt-1 text-slate-400">{decisionLabel(phase, value)}</p></div>;
+      })}
+    </div>
+  );
+}
 function PlayedCards({ playerId, play, compact = false }: { playerId: string; play?: { type: "cards" | "pass"; cards?: CardItem[]; combo?: { type: string } }; compact?: boolean }): React.JSX.Element {
   if (!play) return <div className="text-sm text-slate-500">{compact ? "" : shortId(playerId)} 待出牌</div>;
   if (play.type === "pass") return <div className="inline-flex rounded-full bg-slate-950/70 px-4 py-2 text-sm font-black text-slate-200">不出</div>;
   const isBoom = play.combo?.type === "bomb" || play.combo?.type === "rocket";
-  return <div><div className="flex justify-center -space-x-3">{play.cards?.map((card) => <TinyPokerCard key={card.id} card={card} />)}</div>{isBoom ? <p className="mt-2 text-sm font-black text-amber-200">{play.combo?.type === "rocket" ? "火箭!" : "炸弹!"}</p> : null}</div>;
+  return <div className="min-w-0"><div className="flex max-w-full justify-center overflow-x-auto px-2 py-1 -space-x-3">{play.cards?.map((card) => <TinyPokerCard key={card.id} card={card} />)}</div>{isBoom ? <p className="mt-2 text-sm font-black text-amber-200">{play.combo?.type === "rocket" ? "火箭!" : "炸弹!"}</p> : null}</div>;
 }
 
 function PokerCard({ card, active, index, onClick }: { card: CardItem; active: boolean; index: number; onClick: () => void }): React.JSX.Element {
   const red = card.suit === "H" || card.suit === "D";
-  return <button onClick={onClick} className={`relative -ml-6 first:ml-0 h-28 w-16 shrink-0 rounded-xl border bg-white p-1 text-left shadow-lg transition hover:-translate-y-3 ${active ? "-translate-y-5 border-amber-300 ring-4 ring-amber-300/40" : "border-slate-200"}`} style={{ zIndex: index }}><span className={`block text-lg font-black ${red ? "text-red-600" : "text-slate-950"}`}>{card.rank}</span><span className={`text-xl ${red ? "text-red-600" : "text-slate-950"}`}>{suitSymbol(card.suit)}</span></button>;
+  return <button onClick={onClick} className={`relative -ml-7 first:ml-0 h-28 w-14 sm:-ml-6 sm:h-32 sm:w-16 lg:-ml-5 lg:w-[4.6rem] shrink-0 rounded-xl border bg-white p-1.5 text-left shadow-lg transition hover:-translate-y-3 sm:hover:-translate-y-4 ${active ? "-translate-y-5 border-amber-300 sm:-translate-y-7 ring-4 ring-amber-300/40" : "border-slate-200"}`} style={{ zIndex: index }}><span className={`block text-lg font-black sm:text-xl ${red ? "text-red-600" : "text-slate-950"}`}>{card.rank}</span><span className={`text-xl sm:text-2xl ${red ? "text-red-600" : "text-slate-950"}`}>{suitSymbol(card.suit)}</span></button>;
 }
 
 function TinyPokerCard({ card }: { card: CardItem }): React.JSX.Element {
   const red = card.suit === "H" || card.suit === "D";
-  return <span className={`grid h-14 w-9 place-items-center rounded-md border border-slate-200 bg-white text-xs font-black shadow ${red ? "text-red-600" : "text-slate-950"}`}>{card.rank}{suitSymbol(card.suit)}</span>;
+  return <span className={`grid h-10 w-7 sm:h-14 sm:w-9 place-items-center rounded-md border border-slate-200 bg-white text-xs font-black shadow ${red ? "text-red-600" : "text-slate-950"}`}>{card.rank}{suitSymbol(card.suit)}</span>;
 }
 
 function MiniCard({ card, revealed }: { card: CardItem; revealed: boolean }): React.JSX.Element {
-  return <span className={`grid h-12 w-8 place-items-center rounded-md border text-[10px] font-black ${revealed ? "border-slate-200 bg-white text-slate-950" : "border-amber-200/30 bg-gradient-to-br from-red-800 to-slate-950 text-amber-100"}`}>{revealed ? `${card.rank}${suitSymbol(card.suit)}` : "底"}</span>;
+  return <span className={`grid h-10 w-7 sm:h-12 sm:w-8 place-items-center rounded-md border text-[10px] font-black ${revealed ? "border-slate-200 bg-white text-slate-950" : "border-amber-200/30 bg-gradient-to-br from-red-800 to-slate-950 text-amber-100"}`}>{revealed ? `${card.rank}${suitSymbol(card.suit)}` : "底"}</span>;
 }
 
 function orderLandlordPlayers(players: string[], me?: string): { me: string; left: string; right: string } {
@@ -252,6 +275,18 @@ function orderLandlordPlayers(players: string[], me?: string): { me: string; lef
 
 function phaseLabel(phase: string): string {
   return { calling: "叫地主", robbing: "抢地主", reveal: "明牌", doubling: "加倍", playing: "出牌" }[phase] ?? phase;
+}
+
+function tablePrompt(phase: string): string {
+  return { calling: "叫地主阶段", robbing: "抢地主阶段", reveal: "明牌选择", doubling: "加倍选择", playing: "本轮出牌" }[phase] ?? "对局进行中";
+}
+
+function decisionLabel(phase: string, value: boolean | undefined): string {
+  if (value === undefined) return "等待选择";
+  if (phase === "calling") return value ? "叫地主" : "不叫";
+  if (phase === "robbing") return value ? "抢地主" : "不抢";
+  if (phase === "doubling") return value ? "加倍" : "不加倍";
+  return value ? "已选择" : "跳过";
 }
 
 function suitSymbol(suit: string): string {
@@ -273,6 +308,11 @@ function formatCard(card: CardItem): string {
 function shortId(id: string): string {
   return id.slice(-6);
 }
+
+
+
+
+
 
 
 

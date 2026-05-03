@@ -217,7 +217,7 @@ export class LandlordEngine implements GameEngine {
     if (action.type === "pass") {
       const passCount = Number(next.public.passCount ?? 0) + 1;
       lastPlays[action.playerId] = { type: "pass", playerId: action.playerId, at: Date.now() };
-      if (passCount >= 2) next.public = { ...next.public, passCount: 0, lastPlay: undefined, lastPlays };
+      if (passCount >= 2) next.public = { ...next.public, passCount: 0, lastPlay: undefined, lastPlays: {} };
       else next.public = { ...next.public, passCount, lastPlays };
       next.currentPlayerId = nextPlayer(next.playerOrder, action.playerId);
       next.turn += 1;
@@ -384,3 +384,4 @@ function resolveSpring(state: GameState, winnerTeam: string): string | undefined
   if (winnerTeam === "farmers" && landlordPlayed <= 1) return "anti-spring";
   return undefined;
 }
+

@@ -7,6 +7,7 @@ export class MemoryStore {
   public readonly rooms = new Map<string, Room>();
   public readonly matches = new Map<string, Match>();
   public readonly stats = new Map<string, PlayerStats>();
+  public readonly pendingBotActions = new Map<string, number>();
 
   public findUserByUsername(username: string): User | undefined {
     return [...this.users.values()].find((user) => user.username === username);
@@ -46,5 +47,6 @@ export class MemoryStore {
 }
 
 export const store = new MemoryStore();
+
 
 

@@ -118,10 +118,11 @@ function startTimeoutLoop(io: Server): void {
   setInterval(() => {
     for (const match of store.matches.values()) {
       if (match.status !== "playing" || match.gameId !== "landlord") continue;
-      const result = matchService.applyTimeout(match.id);
-      if (!result.changed || !result.match) continue;
-      emitMatchForMatch(io, result.match);
-      const room = store.rooms.get(result.match.roomId);
+      const timeoutResult = matchService.applyTimeout(match.id);
+      const botResult = timeoutResult.changed ? timeoutResult : matchService.applyDueBotAction(match.id);
+      if (!botResult.changed || !botResult.match) continue;
+      emitMatchForMatch(io, botResult.match);
+      const room = store.rooms.get(botResult.match.roomId);
       if (room) emitRoom(io, room);
     }
   }, 1000);
@@ -151,6 +152,7 @@ function safe(reply: unknown, handler: () => unknown): void {
     if (typeof reply === "function") reply({ ok: false, message: error instanceof Error ? error.message : "操作失败" });
   }
 }
+
 
 
 

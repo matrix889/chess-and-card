@@ -29,7 +29,7 @@ export class MatchService {
       createdAt: Date.now()
     };
     store.matches.set(match.id, match);
-    this.advanceBots(match);
+    this.scheduleBotIfNeeded(match);
     return match;
   }
 
@@ -42,7 +42,7 @@ export class MatchService {
     match.state = result.state;
     match.status = result.state.status;
     if (match.status !== "playing" && !match.finishedAt) match.finishedAt = Date.now();
-    this.advanceBots(match);
+    this.scheduleBotIfNeeded(match);
     this.recordIfFinished(match);
     return { match };
   }
@@ -70,26 +70,41 @@ export class MatchService {
     match.state = result.state;
     match.status = match.state.status;
     if (match.status !== "playing" && !match.finishedAt) match.finishedAt = Date.now();
-    this.advanceBots(match);
+    this.scheduleBotIfNeeded(match);
     this.recordIfFinished(match);
     return { match, changed: true };
   }
 
 
-  private advanceBots(match: Match): void {
-    const engine = this.getEngine(match.gameId);
-    if (!engine.createBotAction) return;
-    for (let i = 0; i < 120 && match.state.status === "playing"; i += 1) {
-      const currentPlayerId = match.state.currentPlayerId;
-      if (!currentPlayerId.startsWith("bot_")) return;
-      const action = engine.createBotAction(match.state, currentPlayerId);
-      if (!action) return;
-      const result = engine.apply(match.state, action);
-      if (result.error) return;
-      match.state = result.state;
-      match.status = match.state.status;
-      if (match.status !== "playing" && !match.finishedAt) match.finishedAt = Date.now();
+  public applyDueBotAction(matchId: string): { match?: Match; changed: boolean } {
+    const match = store.matches.get(matchId);
+    if (!match || match.status !== "playing") return { match, changed: false };
+    const dueAt = store.pendingBotActions.get(matchId);
+    if (!dueAt || Date.now() < dueAt) return { match, changed: false };
+    const currentPlayerId = match.state.currentPlayerId;
+    if (!currentPlayerId.startsWith("bot_")) {
+      store.pendingBotActions.delete(matchId);
+      return { match, changed: false };
     }
+    const engine = this.getEngine(match.gameId);
+    const action = engine.createBotAction?.(match.state, currentPlayerId);
+    store.pendingBotActions.delete(matchId);
+    if (!action) return { match, changed: false };
+    const result = engine.apply(match.state, action);
+    if (result.error) return { match, changed: false };
+    match.state = result.state;
+    match.status = match.state.status;
+    if (match.status !== "playing" && !match.finishedAt) match.finishedAt = Date.now();
+    this.scheduleBotIfNeeded(match);
+    this.recordIfFinished(match);
+    return { match, changed: true };
+  }
+
+  private scheduleBotIfNeeded(match: Match): void {
+    store.pendingBotActions.delete(match.id);
+    if (match.status !== "playing" || !match.state.currentPlayerId.startsWith("bot_")) return;
+    const delayMs = 1200 + Math.floor(Math.random() * 2800);
+    store.pendingBotActions.set(match.id, Date.now() + delayMs);
   }
 
   private recordIfFinished(match: Match): void {
@@ -108,6 +123,8 @@ export class MatchService {
 }
 
 export const matchService = new MatchService();
+
+
 
 
 
