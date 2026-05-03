@@ -35,17 +35,17 @@ docker-compose.yml       本地容器编排
 ### 1. 安装依赖
 
 ```powershell
-cd G:\self-projects\vibe-coding\chess-and-card\backend
+cd backend
 npm install
 
-cd G:\self-projects\vibe-coding\chess-and-card\frontend
+cd ../frontend
 npm install
 ```
 
 ### 2. 初始化数据库
 
 ```powershell
-cd G:\self-projects\vibe-coding\chess-and-card\backend
+cd backend
 npm run db:migrate
 ```
 
@@ -58,7 +58,7 @@ backend/data/app.sqlite
 ### 3. 启动后端
 
 ```powershell
-cd G:\self-projects\vibe-coding\chess-and-card\backend
+cd backend
 npm run dev
 ```
 
@@ -77,7 +77,7 @@ http://localhost:4100/health
 ### 4. 启动前端
 
 ```powershell
-cd G:\self-projects\vibe-coding\chess-and-card\frontend
+cd frontend
 npm run dev
 ```
 
