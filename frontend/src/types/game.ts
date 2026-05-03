@@ -1,26 +1,72 @@
-﻿export type GameMode = "ai" | "local" | "online";
-export type GameType = "card" | "board";
-export type LaunchPhase = "P1" | "P2" | "P3";
+﻿export type GameId = "gomoku" | "landlord";
+export type GameCategory = "board" | "card";
+export type RoomStatus = "waiting" | "playing" | "finished";
+export type MatchStatus = "playing" | "finished" | "draw";
 
-export interface GameItem {
+export interface User {
   id: string;
-  name: string;
-  type: GameType;
-  phase: LaunchPhase;
-  complexity: "低" | "中" | "高";
-  modes: GameMode[];
-  minPlayers?: number;
-  maxPlayers?: number;
-  engineStatus?: "ready" | "stub" | "planned";
-  releaseStatus?: "playable" | "preview" | "planned";
+  username: string;
+  nickname: string;
+  createdAt: number;
 }
 
-export interface RegionGroup {
+export interface GameCatalogItem {
+  id: GameId;
+  name: string;
+  category: GameCategory;
+  minPlayers: number;
+  maxPlayers: number;
+  modes: string[];
+  description: string;
+}
+
+export interface RoomPlayer {
+  userId: string;
+  nickname: string;
+  ready: boolean;
+  connected: boolean;
+  isBot?: boolean;
+}
+
+export interface Room {
   id: string;
-  name: string;
-  games: GameItem[];
+  code: string;
+  gameId: GameId;
+  ownerId: string;
+  players: RoomPlayer[];
+  status: RoomStatus;
+  matchId?: string;
+  createdAt: number;
 }
 
-export interface CatalogSchema {
-  regions: RegionGroup[];
+export interface GameState {
+  status: MatchStatus;
+  currentPlayerId: string;
+  winnerId?: string;
+  playerOrder: string[];
+  turn: number;
+  public: Record<string, unknown>;
+  private?: Record<string, Record<string, unknown>>;
 }
+
+export interface Match {
+  id: string;
+  roomId: string;
+  gameId: GameId;
+  players: string[];
+  status: MatchStatus;
+  state: GameState;
+  createdAt: number;
+  finishedAt?: number;
+}
+
+export interface PlayerStats {
+  userId: string;
+  wins: number;
+  losses: number;
+  draws: number;
+  totalGames: number;
+  recentMatches: Array<{ id: string; gameId: GameId; winnerId?: string; status: MatchStatus; finishedAt: number }>;
+}
+
+

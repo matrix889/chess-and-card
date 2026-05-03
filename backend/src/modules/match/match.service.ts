@@ -1,87 +1,94 @@
-﻿import type { GameAction, GameEngine, GameState } from "../game-core/game-engine.interface.js";
-
-export interface MatchSession {
-  sessionId: string;
-  gameId: string;
-  roomId: string;
-  players: string[];
-  mode: "ai" | "local" | "online";
-  state: GameState;
-  recorded?: boolean;
-}
+﻿import type { GameAction, GameId, Match } from "../../domain/types.js";
+import { createId } from "../../domain/utils.js";
+import { store } from "../../store/memory-store.js";
+import type { GameEngine } from "../game-core/game-engine.js";
+import { GomokuEngine } from "../game-core/engines/gomoku.engine.js";
+import { LandlordEngine } from "../game-core/engines/landlord.engine.js";
 
 export class MatchService {
-  private readonly sessions = new Map<string, MatchSession>();
+  private readonly engines = new Map<GameId, GameEngine>([
+    ["gomoku", new GomokuEngine()],
+    ["landlord", new LandlordEngine()]
+  ]);
 
-  constructor(private readonly engines: Map<string, GameEngine>) {}
-
-  public createSession(roomId: string, gameId: string, players: string[], mode: "ai" | "local" | "online" = "online"): MatchSession {
+  public getEngine(gameId: GameId): GameEngine {
     const engine = this.engines.get(gameId);
-    if (!engine) {
-      throw new Error(`engine not found for ${gameId}`);
-    }
-    if (players.length < engine.minPlayers && mode !== "ai") {
-      throw new Error(`游戏 ${gameId} 至少需要 ${engine.minPlayers} 名玩家`);
-    }
-
-    const sessionId = `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const state = engine.init(players, mode);
-    const session: MatchSession = { sessionId, gameId, roomId, players: state.playerOrder ?? players, mode, state };
-    this.sessions.set(sessionId, session);
-    this.advanceAiTurns(session);
-    return session;
+    if (!engine) throw new Error("game engine not found");
+    return engine;
   }
 
-  public applyAction(sessionId: string, action: GameAction): { session?: MatchSession; error?: string } {
-    const session = this.sessions.get(sessionId);
-    if (!session) return { error: "session not found" };
-
-    const engine = this.engines.get(session.gameId);
-    if (!engine) return { session };
-
-    const result = engine.applyAction(session.state, action);
-    if (result.error) return { session, error: result.error };
-    session.state = result.state;
-    this.advanceAiTurns(session);
-    return { session };
+  public createMatch(roomId: string, gameId: GameId, players: string[]): Match {
+    const engine = this.getEngine(gameId);
+    const match: Match = {
+      id: createId("m"),
+      roomId,
+      gameId,
+      players,
+      status: "playing",
+      state: engine.init(players),
+      createdAt: Date.now()
+    };
+    store.matches.set(match.id, match);
+    this.advanceBots(match);
+    return match;
   }
 
-  public getSession(sessionId: string): MatchSession | undefined {
-    return this.sessions.get(sessionId);
+  public applyAction(matchId: string, action: GameAction): { match?: Match; error?: string } {
+    const match = store.matches.get(matchId);
+    if (!match) return { error: "对局不存在" };
+    const engine = this.getEngine(match.gameId);
+    const result = engine.apply(match.state, action);
+    if (result.error) return { match, error: result.error };
+    match.state = result.state;
+    match.status = result.state.status;
+    if (match.status !== "playing" && !match.finishedAt) match.finishedAt = Date.now();
+    this.advanceBots(match);
+    this.recordIfFinished(match);
+    return { match };
   }
 
-  public getSessionView(sessionId: string, playerId?: string): MatchSession | undefined {
-    const session = this.sessions.get(sessionId);
-    if (!session) return undefined;
-    return this.toView(session, playerId);
+  public getView(match: Match, playerId: string): Match {
+    const engine = this.getEngine(match.gameId);
+    return { ...match, state: engine.getPlayerView(match.state, playerId) };
   }
 
-  public toView(session: MatchSession, playerId?: string): MatchSession {
-    const engine = this.engines.get(session.gameId);
-    const state = engine ? (playerId ? engine.getPlayerView(session.state, playerId) : engine.getPublicView(session.state)) : session.state;
-    return { ...session, state };
+  public getPublicView(match: Match): Match {
+    const engine = this.getEngine(match.gameId);
+    return { ...match, state: engine.getPublicView(match.state) };
   }
 
-  public markRecorded(sessionId: string): boolean {
-    const session = this.sessions.get(sessionId);
-    if (!session || session.recorded) return false;
-    session.recorded = true;
-    return true;
-  }
 
-  private advanceAiTurns(session: MatchSession): void {
-    const engine = this.engines.get(session.gameId);
-    if (!engine?.createAiAction) return;
-
-    for (let i = 0; i < 80 && session.state.status !== "finished"; i += 1) {
-      const publicState = session.state.public as { aiPlayers?: string[] } | undefined;
-      const currentPlayerId = session.state.currentPlayerId;
-      if (!publicState?.aiPlayers?.includes(currentPlayerId)) return;
-      const action = engine.createAiAction(session.state, currentPlayerId);
+  private advanceBots(match: Match): void {
+    const engine = this.getEngine(match.gameId);
+    if (!engine.createBotAction) return;
+    for (let i = 0; i < 120 && match.state.status === "playing"; i += 1) {
+      const currentPlayerId = match.state.currentPlayerId;
+      if (!currentPlayerId.startsWith("bot_")) return;
+      const action = engine.createBotAction(match.state, currentPlayerId);
       if (!action) return;
-      const result = engine.applyAction(session.state, action);
+      const result = engine.apply(match.state, action);
       if (result.error) return;
-      session.state = result.state;
+      match.state = result.state;
+      match.status = match.state.status;
+      if (match.status !== "playing" && !match.finishedAt) match.finishedAt = Date.now();
     }
+  }
+
+  private recordIfFinished(match: Match): void {
+    if (match.recorded || match.status === "playing") return;
+    match.recorded = true;
+    store.addMatchRecord({
+      id: match.id,
+      gameId: match.gameId,
+      players: match.players,
+      winnerId: match.state.winnerId,
+      status: match.status,
+      createdAt: match.createdAt,
+      finishedAt: match.finishedAt ?? Date.now()
+    });
   }
 }
+
+export const matchService = new MatchService();
+
+

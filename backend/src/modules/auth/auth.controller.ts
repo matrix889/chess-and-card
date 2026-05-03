@@ -1,81 +1,36 @@
 ﻿import { Router } from "express";
-import { createHash, randomUUID } from "node:crypto";
-
-export interface UserSession {
-  userId: string;
-  nickname: string;
-  token: string;
-  kind: "user" | "guest";
-}
-
-const users = new Map<string, { userId: string; nickname: string; passwordHash: string }>();
-const tokens = new Map<string, UserSession>();
-const guests = new Map<string, UserSession>();
+import { authService, requireAuth, type AuthenticatedRequest } from "./auth.service.js";
 
 export const authRouter = Router();
 
-export function resolveIdentity(token?: string, guestId?: string): UserSession | null {
-  if (token && tokens.has(token)) return tokens.get(token)!;
-  if (guestId && guests.has(guestId)) return guests.get(guestId)!;
-  return null;
-}
-
 authRouter.post("/register", (req, res) => {
-  const { nickname, password } = req.body as { nickname?: string; password?: string };
-  if (!nickname || !password) {
-    res.status(400).json({ message: "nickname and password are required" });
-    return;
+  try {
+    const { username, password, nickname } = req.body as { username?: string; password?: string; nickname?: string };
+    if (!username || !password) {
+      res.status(400).json({ message: "username and password are required" });
+      return;
+    }
+    res.status(201).json(authService.register(username, password, nickname));
+  } catch (error) {
+    res.status(400).json({ message: error instanceof Error ? error.message : "register failed" });
   }
-  if (users.has(nickname)) {
-    res.status(409).json({ message: "nickname already exists" });
-    return;
-  }
-
-  const userId = `u_${users.size + 1}`;
-  users.set(nickname, { userId, nickname, passwordHash: hashPassword(password) });
-  res.status(201).json({ userId, nickname });
 });
 
 authRouter.post("/login", (req, res) => {
-  const { nickname, password } = req.body as { nickname?: string; password?: string };
-  if (!nickname || !password) {
-    res.status(400).json({ message: "nickname and password are required" });
-    return;
+  try {
+    const { username, password } = req.body as { username?: string; password?: string };
+    if (!username || !password) {
+      res.status(400).json({ message: "username and password are required" });
+      return;
+    }
+    res.json(authService.login(username, password));
+  } catch (error) {
+    res.status(401).json({ message: error instanceof Error ? error.message : "login failed" });
   }
-
-  const account = users.get(nickname);
-  if (!account || account.passwordHash !== hashPassword(password)) {
-    res.status(401).json({ message: "invalid credentials" });
-    return;
-  }
-
-  const session: UserSession = {
-    userId: account.userId,
-    nickname: account.nickname,
-    token: `token_${randomUUID()}`,
-    kind: "user"
-  };
-  tokens.set(session.token, session);
-  res.json(session);
 });
 
-authRouter.post("/guest", (req, res) => {
-  const { guestId, nickname } = req.body as { guestId?: string; nickname?: string };
-  if (guestId && guests.has(guestId)) {
-    res.json(guests.get(guestId));
-    return;
-  }
-  const id = guestId?.startsWith("g_") ? guestId : `g_${randomUUID()}`;
-  const session: UserSession = {
-    userId: id,
-    nickname: nickname?.trim() || `游客${id.slice(2, 6)}`,
-    token: `guest_${id}`,
-    kind: "guest"
-  };
-  guests.set(id, session);
-  res.status(201).json(session);
+authRouter.get("/me", requireAuth, (req: AuthenticatedRequest, res) => {
+  const user = req.user!;
+  const { passwordHash: _passwordHash, ...safeUser } = user;
+  res.json({ user: safeUser });
 });
-
-function hashPassword(password: string): string {
-  return createHash("sha256").update(password).digest("hex");
-}

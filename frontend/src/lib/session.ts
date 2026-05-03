@@ -1,28 +1,23 @@
-﻿import type { UserSession } from "@/types/network";
+﻿import type { User } from "@/types/game";
 
-const SESSION_KEY = "classic-games-session";
-const GUEST_KEY = "classic-games-guest-id";
+const tokenKey = "chess_card_token";
+const userKey = "chess_card_user";
 
-export function getStoredSession(): UserSession | null {
-  const raw = localStorage.getItem(SESSION_KEY);
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as UserSession;
-  } catch {
-    localStorage.removeItem(SESSION_KEY);
-    return null;
-  }
+export function getStoredToken(): string | null {
+  return localStorage.getItem(tokenKey);
 }
 
-export function setStoredSession(session: UserSession): void {
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  if (session.kind === "guest") localStorage.setItem(GUEST_KEY, session.userId);
+export function getStoredUser(): User | null {
+  const raw = localStorage.getItem(userKey);
+  return raw ? (JSON.parse(raw) as User) : null;
 }
 
-export function clearStoredSession(): void {
-  localStorage.removeItem(SESSION_KEY);
+export function setStoredAuth(token: string, user: User): void {
+  localStorage.setItem(tokenKey, token);
+  localStorage.setItem(userKey, JSON.stringify(user));
 }
 
-export function getStoredGuestId(): string | null {
-  return localStorage.getItem(GUEST_KEY);
+export function clearStoredAuth(): void {
+  localStorage.removeItem(tokenKey);
+  localStorage.removeItem(userKey);
 }
