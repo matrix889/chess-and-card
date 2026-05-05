@@ -1,14 +1,16 @@
-﻿import type { GameAction, GameId, Match } from "../../domain/types.js";
+import type { BotDifficulty, GameAction, GameId, GameOptions, Match } from "../../domain/types.js";
 import { createId } from "../../domain/utils.js";
 import { store } from "../../store/memory-store.js";
 import type { GameEngine } from "../game-core/game-engine.js";
+import { FlightChessEngine } from "../game-core/engines/flight-chess.engine.js";
 import { GomokuEngine } from "../game-core/engines/gomoku.engine.js";
 import { LandlordEngine } from "../game-core/engines/landlord.engine.js";
 
 export class MatchService {
   private readonly engines = new Map<GameId, GameEngine>([
     ["gomoku", new GomokuEngine()],
-    ["landlord", new LandlordEngine()]
+    ["landlord", new LandlordEngine()],
+    ["flight_chess", new FlightChessEngine()]
   ]);
 
   public getEngine(gameId: GameId): GameEngine {
@@ -17,7 +19,7 @@ export class MatchService {
     return engine;
   }
 
-  public createMatch(roomId: string, gameId: GameId, players: string[]): Match {
+  public createMatch(roomId: string, gameId: GameId, players: string[], options?: GameOptions & { botDifficulties?: Record<string, BotDifficulty> }): Match {
     const engine = this.getEngine(gameId);
     const match: Match = {
       id: createId("m"),
@@ -25,7 +27,7 @@ export class MatchService {
       gameId,
       players,
       status: "playing",
-      state: engine.init(players),
+      state: engine.init(players, options),
       createdAt: Date.now()
     };
     store.matches.set(match.id, match);
@@ -127,9 +129,3 @@ export class MatchService {
 }
 
 export const matchService = new MatchService();
-
-
-
-
-
-

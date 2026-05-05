@@ -1,4 +1,4 @@
-﻿import type { GameId, Room, User } from "../../domain/types.js";
+﻿import type { BotDifficulty, GameId, GameOptions, GomokuRuleSet, Room, User } from "../../domain/types.js";
 import { createId } from "../../domain/utils.js";
 import { store } from "../../store/memory-store.js";
 import { getCatalogItem } from "../catalog/catalog.js";
@@ -15,7 +15,8 @@ export class RoomService {
       ownerId: owner.id,
       players: [{ userId: owner.id, nickname: owner.nickname, ready: true, connected: true }],
       status: "waiting",
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      gameOptions: defaultGameOptions(gameId)
     };
     store.rooms.set(room.id, room);
     return room;
@@ -62,8 +63,16 @@ export class RoomService {
     return room;
   }
 
-
-  public addBot(roomId: string, userId: string): Room {
+  public setGameOptions(roomId: string, userId: string, options: GameOptions): Room {
+    const room = store.rooms.get(roomId);
+    if (!room) throw new Error("房间不存在");
+    if (room.ownerId !== userId) throw new Error("只有房主可以修改规则");
+    if (room.status !== "waiting") throw new Error("开局前才能修改规则");
+    room.gameOptions = { ...room.gameOptions, ruleSet: normalizeRuleSet(options.ruleSet) };
+    store.rooms.set(room.id, room);
+    return room;
+  }
+  public addBot(roomId: string, userId: string, difficulty: BotDifficulty = "normal"): Room {
     const room = store.rooms.get(roomId);
     if (!room) throw new Error("房间不存在");
     if (room.ownerId !== userId) throw new Error("只有房主可以增加机器人");
@@ -76,7 +85,8 @@ export class RoomService {
       nickname: `机器人 ${botIndex}`,
       ready: true,
       connected: true,
-      isBot: true
+      isBot: true,
+      botDifficulty: normalizeBotDifficulty(difficulty)
     });
     store.rooms.set(room.id, room);
     return room;
@@ -87,9 +97,9 @@ export class RoomService {
     if (room.ownerId !== userId) throw new Error("只有房主可以开局");
     if (room.status !== "waiting") throw new Error("房间已开局");
     const game = getCatalogItem(room.gameId)!;
-    if (room.players.length !== game.maxPlayers) throw new Error(`需要 ${game.maxPlayers} 名玩家才能开局`);
+    if (room.players.length < game.minPlayers || room.players.length > game.maxPlayers) throw new Error(`需要 ${game.minPlayers}-${game.maxPlayers} 名玩家才能开局`);
     if (room.players.some((player) => !player.ready)) throw new Error("所有玩家准备后才能开局");
-    const match = matchService.createMatch(room.id, room.gameId, room.players.map((player) => player.userId));
+    const match = matchService.createMatch(room.id, room.gameId, room.players.map((player) => player.userId), createMatchOptions(room));
     room.status = "playing";
     room.matchId = match.id;
     store.rooms.set(room.id, room);
@@ -104,8 +114,8 @@ export class RoomService {
     const currentMatch = room.matchId ? store.matches.get(room.matchId) : undefined;
     if (room.status !== "playing" || currentMatch?.status === "playing") throw new Error("当前对局尚未结束");
     const game = getCatalogItem(room.gameId)!;
-    if (room.players.length !== game.maxPlayers) throw new Error(`需要 ${game.maxPlayers} 名玩家才能开局`);
-    const match = matchService.createMatch(room.id, room.gameId, room.players.map((player) => player.userId));
+    if (room.players.length < game.minPlayers || room.players.length > game.maxPlayers) throw new Error(`需要 ${game.minPlayers}-${game.maxPlayers} 名玩家才能开局`);
+    const match = matchService.createMatch(room.id, room.gameId, room.players.map((player) => player.userId), createMatchOptions(room));
     room.status = "playing";
     room.matchId = match.id;
     room.players = room.players.map((player) => ({ ...player, ready: player.userId === room.ownerId }));
@@ -126,9 +136,23 @@ export class RoomService {
   }
 }
 
+function defaultGameOptions(gameId: GameId): GameOptions | undefined {
+  return gameId === "gomoku" ? { ruleSet: "standard" } : undefined;
+}
+
+function createMatchOptions(room: Room): GameOptions & { botDifficulties?: Record<string, BotDifficulty> } {
+  return {
+    ...room.gameOptions,
+    botDifficulties: Object.fromEntries(room.players.filter((player) => player.isBot).map((player) => [player.userId, normalizeBotDifficulty(player.botDifficulty)]))
+  };
+}
+
+function normalizeRuleSet(value: unknown): GomokuRuleSet {
+  return value === "renju" ? "renju" : "standard";
+}
+
+function normalizeBotDifficulty(value: unknown): BotDifficulty {
+  return value === "beginner" || value === "hard" || value === "expert" ? value : "normal";
+}
 export const roomService = new RoomService();
-
-
-
-
 

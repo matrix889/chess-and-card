@@ -1,4 +1,4 @@
-﻿import type { GameCatalogItem } from "../../domain/types.js";
+import type { GameCatalogItem } from "../../domain/types.js";
 
 export const gameCatalog: GameCatalogItem[] = [
   {
@@ -18,10 +18,18 @@ export const gameCatalog: GameCatalogItem[] = [
     maxPlayers: 2,
     modes: ["online"],
     description: "15x15 棋盘黑白轮流落子，率先连成五子获胜。"
+  },
+  {
+    id: "flight_chess",
+    name: "飞行棋",
+    category: "board",
+    minPlayers: 2,
+    maxPlayers: 4,
+    modes: ["online"],
+    description: "2-4 人掷骰竞速，起飞、撞子、跳格与飞越并存，率先让四架飞机到达终点获胜。"
   }
 ];
 
 export function getCatalogItem(gameId: string): GameCatalogItem | undefined {
   return gameCatalog.find((game) => game.id === gameId);
 }
-

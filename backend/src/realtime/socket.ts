@@ -44,13 +44,21 @@ export function registerRealtime(io: Server): void {
     });
 
 
-    socket.on("room:add-bot", (payload: { roomId: string }, reply) => {
+    socket.on("room:add-bot", (payload: { roomId: string; difficulty?: string }, reply) => {
       safe(reply, () => {
-        const room = roomService.addBot(payload.roomId, user.id);
+        const room = roomService.addBot(payload.roomId, user.id, payload.difficulty as never);
         emitRoom(io, room);
         return { room };
       });
     });
+    socket.on("room:set-options", (payload: { roomId: string; ruleSet?: string }, reply) => {
+      safe(reply, () => {
+        const room = roomService.setGameOptions(payload.roomId, user.id, { ruleSet: payload.ruleSet as never });
+        emitRoom(io, room);
+        return { room };
+      });
+    });
+
     socket.on("room:ready", (payload: { roomId: string; ready: boolean }, reply) => {
       safe(reply, () => {
         const room = roomService.setReady(payload.roomId, user.id, payload.ready);
@@ -117,7 +125,7 @@ export function registerRealtime(io: Server): void {
 function startTimeoutLoop(io: Server): void {
   setInterval(() => {
     for (const match of store.matches.values()) {
-      if (match.status !== "playing" || match.gameId !== "landlord") continue;
+      if (match.status !== "playing") continue;
       const timeoutResult = matchService.applyTimeout(match.id);
       const botResult = timeoutResult.changed ? timeoutResult : matchService.applyDueBotAction(match.id);
       if (!botResult.changed || !botResult.match) continue;
@@ -152,10 +160,4 @@ function safe(reply: unknown, handler: () => unknown): void {
     if (typeof reply === "function") reply({ ok: false, message: error instanceof Error ? error.message : "操作失败" });
   }
 }
-
-
-
-
-
-
 
