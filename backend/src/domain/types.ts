@@ -1,6 +1,13 @@
-﻿export type GameId = "gomoku" | "landlord";
+export type GameId = "gomoku" | "landlord" | "flight_chess";
 export type GameMode = "online";
 export type GameCategory = "board" | "card";
+export type GomokuRuleSet = "standard" | "renju";
+export type BotDifficulty = "beginner" | "normal" | "hard" | "expert";
+
+export interface GameOptions {
+  ruleSet?: GomokuRuleSet;
+}
+
 export type RoomStatus = "waiting" | "playing" | "finished";
 export type MatchStatus = "playing" | "finished" | "draw";
 
@@ -34,6 +41,7 @@ export interface RoomPlayer {
   ready: boolean;
   connected: boolean;
   isBot?: boolean;
+  botDifficulty?: BotDifficulty;
 }
 
 export interface Room {
@@ -45,6 +53,7 @@ export interface Room {
   status: RoomStatus;
   matchId?: string;
   createdAt: number;
+  gameOptions?: GameOptions;
 }
 
 export interface GameAction {
@@ -93,5 +102,3 @@ export interface PlayerStats {
   totalGames: number;
   recentMatches: MatchRecord[];
 }
-
-
