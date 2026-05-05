@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import boardAsset from "@/assets/flight-chess/board.svg";
 import planeBlue from "@/assets/flight-chess/plane-blue.svg";
 import planeGreen from "@/assets/flight-chess/plane-green.svg";
@@ -17,28 +17,28 @@ interface AirportLayout { x: number; y: number; slots: Slot[] }
 
 const planeAssets: Record<string, string> = { red: planeRed, yellow: planeYellow, blue: planeBlue, green: planeGreen };
 const trackSlots = [
-  [10, 45], [16, 45], [22, 45], [28, 45], [34, 45], [40, 45], [45, 40], [45, 34], [45, 28], [45, 22], [45, 16], [45, 10], [50, 10],
-  [55, 10], [55, 16], [55, 22], [55, 28], [55, 34], [55, 40], [60, 45], [66, 45], [72, 45], [78, 45], [84, 45], [90, 45], [90, 50],
-  [90, 55], [84, 55], [78, 55], [72, 55], [66, 55], [60, 55], [55, 60], [55, 66], [55, 72], [55, 78], [55, 84], [55, 90], [50, 90],
-  [45, 90], [45, 84], [45, 78], [45, 72], [45, 66], [45, 60], [40, 55], [34, 55], [28, 55], [22, 55], [16, 55], [10, 55], [10, 50]
+  [35.7, 12.6], [41.7, 12.6], [47.7, 12.6], [53.7, 12.6], [59.7, 12.6], [65.7, 12.6], [47.7, 18.6], [47.7, 24.6], [47.7, 30.6], [47.7, 36.6], [47.7, 42.6], [47.7, 48.6], [50, 48.6],
+  [53.7, 12.6], [53.7, 18.6], [53.7, 24.6], [53.7, 30.6], [53.7, 36.6], [53.7, 42.6], [71.7, 35.7], [77.7, 35.7], [83.7, 35.7], [89.7, 35.7], [89.7, 41.7], [89.7, 47.7], [89.7, 53.7],
+  [89.7, 59.7], [83.7, 59.7], [83.7, 65.7], [83.7, 71.7], [83.7, 77.7], [83.7, 83.7], [65.7, 83.7], [59.7, 83.7], [53.7, 83.7], [47.7, 83.7], [41.7, 83.7], [35.7, 83.7], [50, 83.7],
+  [53.7, 77.7], [53.7, 71.7], [53.7, 65.7], [53.7, 59.7], [53.7, 53.7], [53.7, 51.7], [30.6, 35.7], [24.6, 35.7], [18.6, 35.7], [12.6, 35.7], [12.6, 41.7], [12.6, 47.7], [12.6, 53.7]
 ].map(([x, y]) => ({ x, y }));
 const airportSlots: Record<string, AirportLayout> = {
-  red: { x: 18, y: 18, slots: [{ x: 16.2, y: 16.2 }, { x: 25.3, y: 16.2 }, { x: 16.2, y: 25.3 }, { x: 25.3, y: 25.3 }] },
-  yellow: { x: 82, y: 18, slots: [{ x: 74.7, y: 16.2 }, { x: 83.8, y: 16.2 }, { x: 74.7, y: 25.3 }, { x: 83.8, y: 25.3 }] },
-  blue: { x: 82, y: 82, slots: [{ x: 74.7, y: 74.7 }, { x: 83.8, y: 74.7 }, { x: 74.7, y: 83.8 }, { x: 83.8, y: 83.8 }] },
-  green: { x: 18, y: 82, slots: [{ x: 16.2, y: 74.7 }, { x: 25.3, y: 74.7 }, { x: 16.2, y: 83.8 }, { x: 25.3, y: 83.8 }] }
+  red: { x: 20, y: 20, slots: [{ x: 16.6, y: 16.6 }, { x: 25.6, y: 16.6 }, { x: 16.6, y: 25.6 }, { x: 25.6, y: 25.6 }] },
+  yellow: { x: 80, y: 20, slots: [{ x: 75.8, y: 16.6 }, { x: 84.8, y: 16.6 }, { x: 75.8, y: 25.6 }, { x: 84.8, y: 25.6 }] },
+  blue: { x: 80, y: 80, slots: [{ x: 75.8, y: 75.8 }, { x: 84.8, y: 75.8 }, { x: 75.8, y: 84.8 }, { x: 84.8, y: 84.8 }] },
+  green: { x: 20, y: 80, slots: [{ x: 16.6, y: 75.8 }, { x: 25.6, y: 75.8 }, { x: 16.6, y: 84.8 }, { x: 25.6, y: 84.8 }] }
 };
 const homeSlots: Record<string, Slot[]> = {
-  red: [{ x: 16, y: 50 }, { x: 22, y: 50 }, { x: 28, y: 50 }, { x: 34, y: 50 }, { x: 40, y: 50 }, { x: 45, y: 50 }],
-  yellow: [{ x: 50, y: 16 }, { x: 50, y: 22 }, { x: 50, y: 28 }, { x: 50, y: 34 }, { x: 50, y: 40 }, { x: 50, y: 45 }],
-  blue: [{ x: 84, y: 50 }, { x: 78, y: 50 }, { x: 72, y: 50 }, { x: 66, y: 50 }, { x: 60, y: 50 }, { x: 55, y: 50 }],
-  green: [{ x: 50, y: 84 }, { x: 50, y: 78 }, { x: 50, y: 72 }, { x: 50, y: 66 }, { x: 50, y: 60 }, { x: 50, y: 55 }]
+  red: [{ x: 18.6, y: 47.7 }, { x: 24.6, y: 47.7 }, { x: 30.6, y: 47.7 }, { x: 36.6, y: 47.7 }, { x: 42.6, y: 47.7 }, { x: 46.6, y: 47.7 }],
+  yellow: [{ x: 47.7, y: 18.6 }, { x: 47.7, y: 24.6 }, { x: 47.7, y: 30.6 }, { x: 47.7, y: 36.6 }, { x: 47.7, y: 42.6 }, { x: 47.7, y: 46.6 }],
+  blue: [{ x: 83.7, y: 47.7 }, { x: 77.7, y: 47.7 }, { x: 71.7, y: 47.7 }, { x: 65.7, y: 47.7 }, { x: 59.7, y: 47.7 }, { x: 53.4, y: 47.7 }],
+  green: [{ x: 53.7, y: 83.7 }, { x: 53.7, y: 77.7 }, { x: 53.7, y: 71.7 }, { x: 53.7, y: 65.7 }, { x: 53.7, y: 59.7 }, { x: 53.7, y: 53.4 }]
 };
 const finishSlots: Record<string, Slot[]> = {
-  red: [{ x: 46, y: 48 }, { x: 44, y: 50 }, { x: 46, y: 52 }, { x: 48, y: 50 }],
-  yellow: [{ x: 50, y: 44 }, { x: 48, y: 46 }, { x: 52, y: 46 }, { x: 50, y: 48 }],
-  blue: [{ x: 54, y: 48 }, { x: 52, y: 50 }, { x: 54, y: 52 }, { x: 56, y: 50 }],
-  green: [{ x: 50, y: 52 }, { x: 48, y: 54 }, { x: 52, y: 54 }, { x: 50, y: 56 }]
+  red: [{ x: 47, y: 46.8 }, { x: 45.5, y: 49.2 }, { x: 47, y: 51.6 }, { x: 48.4, y: 49.2 }],
+  yellow: [{ x: 50, y: 44.8 }, { x: 48.5, y: 47.2 }, { x: 51.5, y: 47.2 }, { x: 50, y: 49 }],
+  blue: [{ x: 53, y: 46.8 }, { x: 51.6, y: 49.2 }, { x: 53, y: 51.6 }, { x: 54.5, y: 49.2 }],
+  green: [{ x: 50, y: 51 }, { x: 48.5, y: 53 }, { x: 51.5, y: 53 }, { x: 50, y: 55 }]
 };
 
 export function FlightChessBoard({ match, message, setMessage }: { match: Match; message: string; setMessage: (message: string) => void }): React.JSX.Element {
@@ -74,9 +74,9 @@ export function FlightChessBoard({ match, message, setMessage }: { match: Match;
 
   return (
     <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-      <Card className="overflow-hidden border-amber-200/20 bg-[radial-gradient(circle_at_18%_12%,rgba(255,255,255,.24),transparent_22%),linear-gradient(145deg,#7c2d12,#0f172a_48%,#14532d)] p-3 shadow-2xl shadow-black/40 sm:p-5">
+      <Card className="overflow-hidden border-amber-200/20 bg-[radial-gradient(circle_at_20%_16%,rgba(186,230,253,.7),transparent_28%),linear-gradient(145deg,#60a5fa,#1d4ed8_52%,#0f2f75)] p-3 shadow-2xl shadow-black/40 sm:p-5">
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
-          <FlightBoardCanvas planes={planes} playerColors={playerColors} legalMoves={legalMoves} onMove={move} />
+          <div className="relative"><PlayerCornerPanels match={match} playerColors={playerColors} planes={planes} /><FlightBoardCanvas planes={planes} playerColors={playerColors} legalMoves={legalMoves} onMove={move} /></div>
           <div className="grid content-start gap-3">
             {match.players.map((playerId) => <PlayerCard key={playerId} playerId={playerId} active={match.state.currentPlayerId === playerId} color={playerColors[playerId] ?? "slate"} planes={Object.values(planes).filter((plane) => plane.ownerId === playerId)} />)}
           </div>
@@ -99,11 +99,15 @@ export function FlightChessBoard({ match, message, setMessage }: { match: Match;
   );
 }
 
+function PlayerCornerPanels({ match, playerColors, planes }: { match: Match; playerColors: Record<string, string>; planes: Record<string, FlightPlane> }): React.JSX.Element {
+  return <div className="pointer-events-none absolute inset-0 z-20 hidden lg:block">{match.players.map((playerId) => { const color = playerColors[playerId] ?? "red"; const pos = cornerPanelPosition(color); const finished = Object.values(planes).filter((plane) => plane.ownerId === playerId && plane.status === "finished").length; return <div key={playerId} className="absolute w-28 rounded-2xl border border-white/60 bg-sky-100/85 p-2 text-center text-xs font-black text-slate-900 shadow-lg" style={pos}><span className={`mx-auto mb-1 block h-3 w-12 rounded-full ${barColor(color)}`} />{playerId.startsWith("bot_") ? "AI" : shortId(playerId)}<br />完成 {finished}/4</div>; })}</div>;
+}
+
 function FlightBoardCanvas({ planes, playerColors, legalMoves, onMove }: { planes: Record<string, FlightPlane>; playerColors: Record<string, string>; legalMoves: Set<string>; onMove: (planeId: string) => void }): React.JSX.Element {
   const rendered = Object.values(planes).map((plane) => ({ plane, slot: slotForPlane(plane, playerColors), color: playerColors[plane.ownerId] ?? "slate" })).filter((item): item is { plane: FlightPlane; slot: Slot; color: string } => Boolean(item.slot));
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[820px] rounded-[2.25rem] border border-white/15 bg-[#fef3c7] p-2 shadow-[inset_0_0_45px_rgba(146,64,14,.18),0_28px_80px_rgba(0,0,0,.38)] sm:p-3">
-      <div className="relative h-full w-full overflow-hidden rounded-[1.75rem] bg-white">
+    <div className="relative mx-auto aspect-square w-full max-w-[820px] rounded-[2.25rem] border border-white/15 bg-sky-200 p-2 shadow-[inset_0_0_45px_rgba(146,64,14,.18),0_28px_80px_rgba(0,0,0,.38)] sm:p-3">
+      <div className="relative h-full w-full overflow-hidden rounded-[1.75rem] bg-sky-700">
         <img src={boardAsset} alt="飞行棋棋盘" className="absolute inset-0 h-full w-full select-none object-contain" draggable={false} />
         {rendered.map(({ plane, slot, color }, index) => <PlaneOverlay key={plane.id} plane={plane} slot={offsetSlot(slot, index, rendered)} color={color} legal={legalMoves.has(plane.id)} onMove={onMove} />)}
       </div>
@@ -112,7 +116,7 @@ function FlightBoardCanvas({ planes, playerColors, legalMoves, onMove }: { plane
 }
 
 function PlaneOverlay({ plane, slot, color, legal, onMove }: { plane: FlightPlane; slot: Slot; color: string; legal: boolean; onMove: (planeId: string) => void }): React.JSX.Element {
-  return <button disabled={!legal} onClick={() => onMove(plane.id)} className={`absolute h-[7.2%] w-[7.2%] -translate-x-1/2 -translate-y-1/2 transition ${legal ? "z-20 scale-110 drop-shadow-[0_0_12px_rgba(250,204,21,.95)] hover:scale-125" : "drop-shadow-lg"}`} style={{ left: `${slot.x}%`, top: `${slot.y}%` }} title={`飞机 ${planeNumber(plane.id)}`}><img src={planeAssets[color] ?? planeRed} alt="飞机" className="h-full w-full" draggable={false} /><span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-slate-950 text-[10px] font-black text-white ring-1 ring-white/70">{planeNumber(plane.id)}</span>{legal ? <span className="absolute inset-0 -z-10 rounded-full bg-amber-200/60 animate-ping" /> : null}</button>;
+  return <button disabled={!legal} onClick={() => onMove(plane.id)} className={`absolute h-[8.2%] w-[8.2%] -translate-x-1/2 -translate-y-1/2 transition ${legal ? "z-20 scale-110 drop-shadow-[0_0_12px_rgba(250,204,21,.95)] hover:scale-125" : "drop-shadow-[0_7px_7px_rgba(15,23,42,.45)]"}`} style={{ left: `${slot.x}%`, top: `${slot.y}%` }} title={`飞机 ${planeNumber(plane.id)}`}><img src={planeAssets[color] ?? planeRed} alt="飞机" className="h-full w-full" draggable={false} /><span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-slate-950 text-[10px] font-black text-white ring-1 ring-white/70">{planeNumber(plane.id)}</span>{legal ? <span className="absolute inset-0 -z-10 rounded-full bg-amber-200/60 animate-ping" /> : null}</button>;
 }
 
 function DiceCube({ value, rolling }: { value: number; rolling: boolean }): React.JSX.Element {
@@ -144,6 +148,10 @@ function offsetSlot(slot: Slot, index: number, all: Array<{ plane: FlightPlane; 
   if (same.length <= 1) return slot;
   const offsets = [{ x: -1.2, y: -1.2 }, { x: 1.2, y: -1.2 }, { x: -1.2, y: 1.2 }, { x: 1.2, y: 1.2 }];
   return { x: slot.x + offsets[localIndex % offsets.length].x, y: slot.y + offsets[localIndex % offsets.length].y };
+}
+
+function cornerPanelPosition(color: string): React.CSSProperties {
+  return { red: { left: "1%", top: "1%" }, yellow: { right: "1%", top: "1%" }, blue: { right: "1%", bottom: "1%" }, green: { left: "1%", bottom: "1%" } }[color] ?? { left: "1%", top: "1%" };
 }
 
 function handleReply(setMessage: (message: string) => void) {
