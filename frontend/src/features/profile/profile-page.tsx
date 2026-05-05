@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { getLeaderboard, getMyStats } from "@/api/game-api";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -43,7 +43,7 @@ export function ProfilePage(): React.JSX.Element {
         <Card className="bg-black/25">
           <h2 className="text-2xl font-black">最近对局</h2>
           <div className="mt-4 grid gap-2">
-            {stats?.recentMatches.length ? stats.recentMatches.map((match) => <div key={match.id} className="rounded-xl bg-white/5 p-3">{match.gameId === "gomoku" ? "五子棋" : "斗地主"} · {match.status === "draw" ? "平局" : match.winnerId === user?.id ? "胜利" : "失败"}</div>) : <p className="text-slate-400">暂无最近对局。</p>}
+            {stats?.recentMatches.length ? stats.recentMatches.map((match) => <div key={match.id} className="rounded-xl bg-white/5 p-3">{gameName(match.gameId)} · {match.status === "draw" ? "平局" : match.winnerId === user?.id ? "胜利" : "失败"}</div>) : <p className="text-slate-400">暂无最近对局。</p>}
           </div>
         </Card>
       </div>
@@ -53,4 +53,8 @@ export function ProfilePage(): React.JSX.Element {
 
 function Stat({ label, value }: { label: string; value: number }): React.JSX.Element {
   return <div className="rounded-2xl bg-white/5 p-4"><p className="text-sm text-slate-400">{label}</p><p className="mt-1 text-3xl font-black text-white">{value}</p></div>;
+}
+
+function gameName(gameId: string): string {
+  return { gomoku: "五子棋", landlord: "斗地主", flight_chess: "飞行棋" }[gameId] ?? gameId;
 }
