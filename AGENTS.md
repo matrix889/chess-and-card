@@ -55,3 +55,6 @@ Recent commits use concise, imperative summaries, often in Chinese, with detaile
 ## Security & Configuration Tips
 
 Do not commit `.env` files or SQLite data. Local DB files are ignored under `backend/data/`. `DATABASE_URL` defaults to SQLite; Docker uses `file:/app/data/app.sqlite`. Current password hashing is development-grade SHA-256, so do not treat this as production authentication without hardening.
+## Planning Notes
+
+When working in Plan Mode, save the final generated plan as a Markdown file under `.codex/Plans/`. Name the file `***.md`, where `***` is a concise summary of the plan's main topic.
