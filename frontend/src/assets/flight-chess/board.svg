@@ -1,0 +1,32 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 900" role="img" aria-label="Flight chess board">
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#0f172a" flood-opacity=".22"/></filter>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff7d6"/><stop offset="1" stop-color="#fffef4"/></linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff8a8a"/><stop offset="1" stop-color="#e11d48"/></linearGradient>
+    <linearGradient id="yellow" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fde68a"/><stop offset="1" stop-color="#f59e0b"/></linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#93c5fd"/><stop offset="1" stop-color="#0284c7"/></linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#86efac"/><stop offset="1" stop-color="#059669"/></linearGradient>
+    <style>
+      .outer{fill:url(#paper);stroke:#7c2d12;stroke-width:10}.base{stroke:#7c2d12;stroke-width:6;filter:url(#shadow)}.inner{fill:rgba(255,255,255,.75);stroke:white;stroke-width:5}.pad{fill:white;stroke:#7c2d12;stroke-width:4}.cell{fill:white;stroke:#a16207;stroke-width:3}.r{fill:url(#red)}.y{fill:url(#yellow)}.b{fill:url(#blue)}.g{fill:url(#green)}.lane{stroke:#7c2d12;stroke-width:3}.txt{font-family:Arial,sans-serif;font-weight:900;fill:#7c2d12}.mark{font-family:Arial,sans-serif;font-size:30px;font-weight:900;fill:#7c2d12}
+    </style>
+  </defs>
+  <rect x="18" y="18" width="864" height="864" rx="42" class="outer"/>
+  <rect x="46" y="46" width="282" height="282" rx="30" class="base r"/><rect x="572" y="46" width="282" height="282" rx="30" class="base y"/><rect x="572" y="572" width="282" height="282" rx="30" class="base b"/><rect x="46" y="572" width="282" height="282" rx="30" class="base g"/>
+  <rect x="86" y="86" width="202" height="202" rx="24" class="inner"/><rect x="612" y="86" width="202" height="202" rx="24" class="inner"/><rect x="612" y="612" width="202" height="202" rx="24" class="inner"/><rect x="86" y="612" width="202" height="202" rx="24" class="inner"/>
+  <g><circle cx="146" cy="146" r="36" class="pad"/><circle cx="228" cy="146" r="36" class="pad"/><circle cx="146" cy="228" r="36" class="pad"/><circle cx="228" cy="228" r="36" class="pad"/></g>
+  <g><circle cx="672" cy="146" r="36" class="pad"/><circle cx="754" cy="146" r="36" class="pad"/><circle cx="672" cy="228" r="36" class="pad"/><circle cx="754" cy="228" r="36" class="pad"/></g>
+  <g><circle cx="672" cy="672" r="36" class="pad"/><circle cx="754" cy="672" r="36" class="pad"/><circle cx="672" cy="754" r="36" class="pad"/><circle cx="754" cy="754" r="36" class="pad"/></g>
+  <g><circle cx="146" cy="672" r="36" class="pad"/><circle cx="228" cy="672" r="36" class="pad"/><circle cx="146" cy="754" r="36" class="pad"/><circle cx="228" cy="754" r="36" class="pad"/></g>
+  <path d="M450 318 L582 450 L450 582 L318 450 Z" fill="#fff7ed" stroke="#7c2d12" stroke-width="6" filter="url(#shadow)"/>
+  <path d="M450 318 L582 450 L450 450 Z" class="y" opacity=".9"/><path d="M582 450 L450 582 L450 450 Z" class="b" opacity=".9"/><path d="M450 582 L318 450 L450 450 Z" class="g" opacity=".9"/><path d="M318 450 L450 318 L450 450 Z" class="r" opacity=".9"/>
+  <text x="450" y="464" text-anchor="middle" class="txt" font-size="42">终点</text>
+  <g opacity=".95">
+    <rect x="90" y="405" width="48" height="48" rx="10" class="cell r"/><rect x="144" y="405" width="48" height="48" rx="10" class="cell"/><rect x="198" y="405" width="48" height="48" rx="10" class="cell"/><rect x="252" y="405" width="48" height="48" rx="10" class="cell"/><rect x="306" y="405" width="48" height="48" rx="10" class="cell r"/>
+    <rect x="405" y="90" width="48" height="48" rx="10" class="cell y"/><rect x="405" y="144" width="48" height="48" rx="10" class="cell"/><rect x="405" y="198" width="48" height="48" rx="10" class="cell"/><rect x="405" y="252" width="48" height="48" rx="10" class="cell"/><rect x="405" y="306" width="48" height="48" rx="10" class="cell y"/>
+    <rect x="762" y="447" width="48" height="48" rx="10" class="cell b"/><rect x="708" y="447" width="48" height="48" rx="10" class="cell"/><rect x="654" y="447" width="48" height="48" rx="10" class="cell"/><rect x="600" y="447" width="48" height="48" rx="10" class="cell"/><rect x="546" y="447" width="48" height="48" rx="10" class="cell b"/>
+    <rect x="447" y="762" width="48" height="48" rx="10" class="cell g"/><rect x="447" y="708" width="48" height="48" rx="10" class="cell"/><rect x="447" y="654" width="48" height="48" rx="10" class="cell"/><rect x="447" y="600" width="48" height="48" rx="10" class="cell"/><rect x="447" y="546" width="48" height="48" rx="10" class="cell g"/>
+  </g>
+  <g class="lane" opacity=".65" fill="none"><path d="M180 380 C320 230 560 230 720 380" stroke="#ef4444" stroke-dasharray="16 12"/><path d="M520 180 C670 320 670 560 520 720" stroke="#f59e0b" stroke-dasharray="16 12"/><path d="M720 520 C560 670 320 670 180 520" stroke="#0284c7" stroke-dasharray="16 12"/><path d="M380 720 C230 560 230 320 380 180" stroke="#059669" stroke-dasharray="16 12"/></g>
+  <text x="180" y="378" class="mark">✈</text><text x="505" y="182" class="mark">✈</text><text x="694" y="548" class="mark">✈</text><text x="360" y="724" class="mark">✈</text>
+  <text x="450" y="858" text-anchor="middle" class="txt" font-size="24">飞行棋</text>
+</svg>

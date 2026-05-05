@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getMatch } from "@/api/game-api";
 import { Badge } from "@/components/ui/badge";
@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { getStoredUser } from "@/lib/session";
 import { getSocketClient } from "@/socket/client";
 import type { Match } from "@/types/game";
+import { FlightChessBoard } from "./flight-chess-board";
 
 interface CardItem { id: string; rank: string; value: number; suit: string }
 
@@ -114,87 +115,6 @@ function GomokuStone({ color }: { color: "black" | "white" }): React.JSX.Element
 }
 
 
-interface FlightPlane { id: string; ownerId: string; status: "hangar" | "track" | "home" | "finished"; index?: number; step?: number }
-
-function FlightChessBoard({ match, message, setMessage }: { match: Match; message: string; setMessage: (message: string) => void }): React.JSX.Element {
-  const user = getStoredUser();
-  const planes = (match.state.public.planes ?? {}) as Record<string, FlightPlane>;
-  const playerColors = (match.state.public.playerColors ?? {}) as Record<string, string>;
-  const legalMoves = new Set((match.state.public.legalMoves ?? []) as string[]);
-  const events = (match.state.public.events ?? []) as string[];
-  const phase = match.state.public.phase as string;
-  const dice = match.state.public.dice as number | undefined;
-  const myTurn = match.state.currentPlayerId === user?.id && match.status === "playing";
-  const trackCells = Array.from({ length: 52 }, (_, index) => index);
-
-  function roll(): void {
-    if (!myTurn || phase !== "roll") return;
-    getSocketClient().emit("match:action", { matchId: match.id, action: { type: "roll_dice" } }, handleReply(setMessage));
-  }
-
-  function move(planeId: string): void {
-    if (!myTurn || phase !== "move" || !legalMoves.has(planeId)) return;
-    getSocketClient().emit("match:action", { matchId: match.id, action: { type: "move_plane", payload: { planeId } } }, handleReply(setMessage));
-  }
-
-  return (
-    <section className="grid gap-6 xl:grid-cols-[1fr_340px]">
-      <Card className="overflow-hidden border-sky-200/20 bg-[radial-gradient(circle_at_20%_10%,rgba(125,211,252,.22),transparent_30%),linear-gradient(135deg,rgba(15,23,42,.72),rgba(30,41,59,.42))]">
-        <div className="grid gap-5 lg:grid-cols-[1fr_240px]">
-          <div className="grid aspect-square max-h-[760px] min-h-[360px] grid-cols-[repeat(13,minmax(0,1fr))] grid-rows-[repeat(13,minmax(0,1fr))] gap-1 rounded-[2rem] border border-white/10 bg-slate-950/45 p-3 shadow-inner">
-            {trackCells.map((cell) => <TrackCell key={cell} index={cell} planes={planesAtTrack(planes, cell)} playerColors={playerColors} legalMoves={legalMoves} onMove={move} />)}
-            <div className="col-start-5 col-span-5 row-start-5 row-span-5 grid place-items-center rounded-[2rem] border border-white/15 bg-gradient-to-br from-sky-300 via-amber-200 to-rose-300 text-slate-950 shadow-xl">
-              <div className="text-center"><p className="text-sm font-black uppercase tracking-[.35em]">Flight</p><p className="text-5xl font-black">{dice ?? "?"}</p><p className="mt-1 text-xs font-bold">{phase === "roll" ? "等待掷骰" : "选择飞机"}</p></div>
-            </div>
-          </div>
-          <div className="grid gap-3">
-            {match.players.map((playerId) => <FlightPlayerDock key={playerId} playerId={playerId} active={match.state.currentPlayerId === playerId} color={playerColors[playerId] ?? "slate"} planes={Object.values(planes).filter((plane) => plane.ownerId === playerId)} legalMoves={legalMoves} onMove={move} />)}
-          </div>
-        </div>
-      </Card>
-      <div className="space-y-4">
-        <Card className="bg-black/25"><Badge>飞行棋</Badge><h2 className="mt-3 text-3xl font-black">{myTurn ? phase === "roll" ? "轮到你掷骰" : "选择飞机移动" : "等待对手"}</h2><p className="mt-3 text-sm text-slate-400">当前骰子：{dice ?? "未掷"}</p>{myTurn && phase === "roll" ? <Button className="mt-5 w-full" onClick={roll}>掷骰子</Button> : null}</Card>
-        <StatusPanel match={match} message={message} myTurn={myTurn} />
-        <Card className="bg-black/25"><h3 className="font-black">事件</h3><div className="mt-3 space-y-2 text-sm text-slate-300">{events.length ? events.map((event, index) => <p key={`${event}-${index}`}>{event}</p>) : <p>暂无事件</p>}</div></Card>
-      </div>
-    </section>
-  );
-}
-
-function TrackCell({ index, planes, playerColors, legalMoves, onMove }: { index: number; planes: FlightPlane[]; playerColors: Record<string, string>; legalMoves: Set<string>; onMove: (planeId: string) => void }): React.JSX.Element {
-  const pos = trackPosition(index);
-  return <div className="relative grid place-items-center rounded-lg border border-white/10 bg-white/8 text-[10px] text-slate-500" style={{ gridColumn: pos.col, gridRow: pos.row }}><span>{index + 1}</span><div className="absolute inset-0 flex flex-wrap items-center justify-center gap-0.5">{planes.map((plane) => <PlaneToken key={plane.id} plane={plane} color={playerColors[plane.ownerId] ?? "slate"} legal={legalMoves.has(plane.id)} onMove={onMove} />)}</div></div>;
-}
-
-function FlightPlayerDock({ playerId, active, color, planes, legalMoves, onMove }: { playerId: string; active: boolean; color: string; planes: FlightPlane[]; legalMoves: Set<string>; onMove: (planeId: string) => void }): React.JSX.Element {
-  const grouped = { hangar: planes.filter((plane) => plane.status === "hangar"), home: planes.filter((plane) => plane.status === "home"), finished: planes.filter((plane) => plane.status === "finished") };
-  return <div className={`rounded-2xl border p-3 ${active ? "border-amber-200 bg-amber-200/10" : "border-white/10 bg-white/5"}`}><div className="flex items-center justify-between"><p className="font-black">{shortId(playerId)}</p><span className={`rounded-full px-2 py-1 text-xs font-black ${colorClass(color)}`}>{colorLabel(color)}</span></div><div className="mt-3 flex flex-wrap gap-1">{planes.map((plane) => <PlaneToken key={plane.id} plane={plane} color={color} legal={legalMoves.has(plane.id)} onMove={onMove} />)}</div><p className="mt-2 text-xs text-slate-400">机场 {grouped.hangar.length} · 终点道 {grouped.home.length} · 完成 {grouped.finished.length}</p></div>;
-}
-
-function PlaneToken({ plane, color, legal, onMove }: { plane: FlightPlane; color: string; legal: boolean; onMove: (planeId: string) => void }): React.JSX.Element {
-  return <button disabled={!legal} onClick={() => onMove(plane.id)} className={`grid h-7 w-7 place-items-center rounded-full border text-xs font-black shadow ${colorClass(color)} ${legal ? "ring-2 ring-white animate-pulse" : "opacity-90"}`}>{Number(plane.id.split("_p").pop() ?? 0) + 1}</button>;
-}
-
-function planesAtTrack(planes: Record<string, FlightPlane>, index: number): FlightPlane[] {
-  return Object.values(planes).filter((plane) => plane.status === "track" && plane.index === index);
-}
-
-function trackPosition(index: number): { row: number; col: number } {
-  const side = Math.floor(index / 13);
-  const offset = index % 13;
-  if (side === 0) return { row: 1, col: offset + 1 };
-  if (side === 1) return { row: offset + 1, col: 13 };
-  if (side === 2) return { row: 13, col: 13 - offset };
-  return { row: 13 - offset, col: 1 };
-}
-
-function colorClass(color: string): string {
-  return { red: "bg-rose-500 text-white border-rose-200", yellow: "bg-amber-300 text-slate-950 border-amber-100", blue: "bg-sky-500 text-white border-sky-200", green: "bg-emerald-500 text-white border-emerald-200" }[color] ?? "bg-slate-400 text-slate-950 border-slate-200";
-}
-
-function colorLabel(color: string): string {
-  return { red: "红", yellow: "黄", blue: "蓝", green: "绿" }[color] ?? color;
-}
 function LandlordTable({ match, message, setMessage }: { match: Match; message: string; setMessage: (message: string) => void }): React.JSX.Element {
   const user = getStoredUser();
   const [selected, setSelected] = useState<string[]>([]);
@@ -401,4 +321,3 @@ function gameName(gameId: string): string {
 function shortId(id: string): string {
   return id.slice(-6);
 }
-
