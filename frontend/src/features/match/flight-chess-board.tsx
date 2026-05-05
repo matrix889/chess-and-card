@@ -17,22 +17,23 @@ interface AirportLayout { x: number; y: number; slots: Slot[] }
 
 const planeAssets: Record<string, string> = { red: planeRed, yellow: planeYellow, blue: planeBlue, green: planeGreen };
 const trackSlots = [
+  // Start offsets must stay aligned with the engine: red 0, yellow 13, blue 26, green 39.
   px(225, 75), px(258, 75), px(291, 75), px(324, 75), px(357, 75), px(390, 75), px(423, 75), px(325, 108), px(325, 141), px(325, 174), px(325, 207), px(325, 240), px(317, 255),
   px(324, 75), px(324, 108), px(324, 141), px(324, 174), px(324, 207), px(324, 240), px(433, 194), px(466, 194), px(499, 194), px(532, 194), px(532, 227), px(532, 260), px(532, 293),
-  px(532, 326), px(532, 359), px(532, 359), px(499, 359), px(499, 326), px(499, 293), px(423, 433), px(390, 433), px(357, 433), px(324, 433), px(291, 433), px(258, 433), px(225, 433),
-  px(358, 400), px(358, 367), px(358, 334), px(358, 301), px(358, 268), px(358, 260), px(203, 194), px(170, 194), px(137, 194), px(104, 194), px(104, 227), px(104, 260), px(104, 293)
+  px(225, 433), px(258, 433), px(291, 433), px(324, 433), px(357, 433), px(390, 433), px(423, 433), px(203, 359), px(170, 359), px(137, 359), px(104, 359), px(104, 326), px(104, 293),
+  px(532, 326), px(532, 359), px(499, 359), px(499, 326), px(499, 293), px(499, 260), px(358, 400), px(358, 367), px(358, 334), px(358, 301), px(358, 268), px(358, 260), px(203, 194)
 ];
 const airportSlots: Record<string, AirportLayout> = {
   red: { x: 21, y: 21, slots: [px(123, 89), px(159, 89), px(123, 125), px(159, 125)] },
-  yellow: { x: 79, y: 18, slots: [px(485, 69), px(529, 69), px(485, 110), px(529, 110)] },
-  blue: { x: 80, y: 80, slots: [px(485, 419), px(529, 419), px(485, 452), px(529, 452)] },
-  green: { x: 20, y: 80, slots: [px(127, 419), px(171, 419), px(127, 452), px(171, 452)] }
+  yellow: { x: 79, y: 21, slots: [px(485, 89), px(521, 89), px(485, 125), px(521, 125)] },
+  blue: { x: 21, y: 80, slots: [px(123, 419), px(159, 419), px(123, 452), px(159, 452)] },
+  green: { x: 79, y: 80, slots: [px(485, 419), px(521, 419), px(485, 452), px(521, 452)] }
 };
 const homeSlots: Record<string, Slot[]> = {
   red: [px(137, 260), px(170, 260), px(203, 260), px(236, 260), px(269, 260), px(292, 260)],
   yellow: [px(325, 108), px(325, 141), px(325, 174), px(325, 207), px(325, 240), px(325, 260)],
-  blue: [px(532, 260), px(499, 260), px(466, 260), px(433, 260), px(399, 260), px(354, 260)],
-  green: [px(358, 400), px(358, 367), px(358, 334), px(358, 301), px(358, 268), px(358, 314)]
+  blue: [px(325, 400), px(325, 367), px(325, 334), px(325, 301), px(325, 268), px(325, 314)],
+  green: [px(532, 260), px(499, 260), px(466, 260), px(433, 260), px(399, 260), px(354, 260)]
 };
 
 const finishSlots: Record<string, Slot[]> = {
